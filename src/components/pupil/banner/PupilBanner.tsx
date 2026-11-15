@@ -58,12 +58,61 @@ interface BgShape {
 }
 
 // ── Constants ────────────────────────────────────────────────────────────────
-const TOTAL_SUBJECTS = 22
-const MINIMUM_SUBJECTS = 20
 const MARKS_PER_SUBJECT = 100
 const QUOTE_ROTATION_MS = 15000
 const LANGUAGE_ROTATION_MS = 4500
 const MAX_SESSION_HOURS = 12
+
+// ── Level-aware subject configuration ────────────────────────────────────────
+/**
+ * Detect the academic level from the pupil's class name.
+ * Order matters — most specific checks run first.
+ */
+const getClassLevel = (
+  pupilClass?: string
+): 'playgroup' | 'nursery' | 'kindergarten' | 'primary' => {
+  if (!pupilClass) return 'primary'
+  const lower = pupilClass.toLowerCase().trim()
+
+  // 1. Playgroup (most specific)
+  if (
+    lower.includes('playgroup') ||
+    lower.includes('play group') ||
+    lower.includes('play-group')
+  ) {
+    return 'playgroup'
+  }
+
+  // 2. Kindergarten / Pre-school
+  if (
+    lower.includes('kindergarten') ||
+    lower.includes('kg') ||
+    lower.includes('pre-school') ||
+    lower.includes('preschool') ||
+    lower.includes('pre school')
+  ) {
+    return 'kindergarten'
+  }
+
+  // 3. Nursery
+  if (lower.includes('nursery')) {
+    return 'nursery'
+  }
+
+  // 4. Default → Primary
+  return 'primary'
+}
+
+/**
+ * totalSubjects   → safe upper bound shown in the UI (never overflows)
+ * minimumSubjects → threshold at which the term is marked COMPLETE (100%)
+ */
+const LEVEL_CONFIG = {
+  playgroup:    { totalSubjects: 20, minimumSubjects: 13 },
+  nursery:      { totalSubjects: 20, minimumSubjects: 13 },
+  kindergarten: { totalSubjects: 20, minimumSubjects: 13 },
+  primary:      { totalSubjects: 22, minimumSubjects: 20 },
+} as const
 
 const PRIMARY_SUBJECTS = [
   'English', 'Mathematics', 'Basic Science', 'Social Studies', 'Phonics',
@@ -81,15 +130,15 @@ const CONFETTI_COLORS = [
   'bg-violet-400', 'bg-emerald-400', 'bg-orange-400',
 ]
 
-const EMPTY_STATS: AcademicStats = {
-  termProgress: `0/${TOTAL_SUBJECTS}`,
+const getEmptyStats = (total: number): AcademicStats => ({
+  termProgress: `0/${total}`,
   completedSubjects: 0,
-  totalSubjects: TOTAL_SUBJECTS,
+  totalSubjects: total,
   averagePercentage: 0,
   marksObtained: 0,
   totalMarks: 0,
   pendingTheoryCount: 0,
-}
+})
 
 const QUOTES = {
   morning: [
@@ -420,11 +469,12 @@ const AnimatedRing = ({ isTermComplete }: { isTermComplete: boolean }) => {
 
 // ── Encouragement Banner ────────────────────────────────────────────────────
 const EncouragementBanner = ({
-  variant, firstName, completed,
+  variant, firstName, completed, totalSubjects,
 }: {
   variant: 'complete' | 'almost' | 'keepgoing'
   firstName: string
   completed: number
+  totalSubjects: number
 }) => {
   const configs = {
     complete: {
@@ -441,7 +491,7 @@ const EncouragementBanner = ({
         </motion.div>
       ),
       message: (
-        <>🎉 <span className="text-yellow-300">{firstName}</span> completed <span className="text-yellow-300 font-extrabold">{completed}/{TOTAL_SUBJECTS}</span> subjects! 🌟</>
+        <>🎉 <span className="text-yellow-300">{firstName}</span> completed <span className="text-yellow-300 font-extrabold">{completed}/{totalSubjects}</span> subjects! 🌟</>
       ),
     },
     almost: {
@@ -449,14 +499,14 @@ const EncouragementBanner = ({
       textColor: 'text-emerald-100',
       leftIcon: <Zap className="h-4 w-4 text-emerald-300 shrink-0 animate-pulse" />,
       rightIcon: <Sparkles className="h-3.5 w-3.5 text-emerald-300 shrink-0 ml-auto animate-pulse" />,
-      message: (<>⚡ {completed}/{TOTAL_SUBJECTS} - Almost there, <span className="text-emerald-200">{firstName}</span>!</>),
+      message: (<>⚡ {completed}/{totalSubjects} - Almost there, <span className="text-emerald-200">{firstName}</span>!</>),
     },
     keepgoing: {
       bg: 'from-blue-500/20 to-violet-500/20 border-blue-400/30',
       textColor: 'text-blue-100',
       leftIcon: <Heart className="h-4 w-4 text-blue-300 shrink-0 animate-pulse" />,
       rightIcon: <Rocket className="h-3.5 w-3.5 text-blue-300 shrink-0 ml-auto animate-bounce" />,
-      message: (<>💪 {completed}/{TOTAL_SUBJECTS} - Keep going, <span className="text-blue-200">{firstName}</span>!</>),
+      message: (<>💪 {completed}/{totalSubjects} - Keep going, <span className="text-blue-200">{firstName}</span>!</>),
     },
   }
   const cfg = configs[variant]
@@ -500,8 +550,6 @@ export function PupilBanner({
   const [showTermComplete, setShowTermComplete] = useState(false)
   const [quoteKey, setQuoteKey] = useState(0)
   const [greetingIndex, setGreetingIndex] = useState(0)
-  const [academicStats, setAcademicStats] = useState<AcademicStats>(EMPTY_STATS)
-  const [loading, setLoading] = useState(true)
   const prevAvg = useRef(0)
   const hasShownTermCompleteToast = useRef(false)
 
@@ -510,6 +558,19 @@ export function PupilBanner({
     () => extractFirstName(fullName || 'Student', propFirstName),
     [fullName, propFirstName]
   )
+
+  // ─── Level-aware subject thresholds ──────────────────────────────────
+  const levelConfig = useMemo(
+    () => LEVEL_CONFIG[getClassLevel(pupilClass)],
+    [pupilClass]
+  )
+  const { totalSubjects, minimumSubjects } = levelConfig
+
+  // ─── Academic Stats State ────────────────────────────────────────────
+  const [academicStats, setAcademicStats] = useState<AcademicStats>(() =>
+    getEmptyStats(totalSubjects)
+  )
+  const [loading, setLoading] = useState(true)
 
   // ─── Clock Mount ───────────────────────────────────────────────────────
   useEffect(() => {
@@ -555,12 +616,12 @@ export function PupilBanner({
       }
 
       setAcademicStats({
-        termProgress: `${completedSubjects}/${TOTAL_SUBJECTS}`,
+        termProgress: `${completedSubjects}/${totalSubjects}`,
         completedSubjects,
-        totalSubjects: TOTAL_SUBJECTS,
+        totalSubjects,
         averagePercentage: avg,
         marksObtained,
-        totalMarks: TOTAL_SUBJECTS * MARKS_PER_SUBJECT,
+        totalMarks: totalSubjects * MARKS_PER_SUBJECT,
         pendingTheoryCount: propsAcademicStats.pendingTheoryCount || 0,
       })
       setLoading(false)
@@ -568,7 +629,7 @@ export function PupilBanner({
     }
 
     if (!pupilId || !currentTerm || !currentSession) {
-      setAcademicStats(EMPTY_STATS)
+      setAcademicStats(getEmptyStats(totalSubjects))
       setLoading(false)
       return
     }
@@ -582,7 +643,7 @@ export function PupilBanner({
         .eq('academic_year', currentSession)
 
       if (error || !scores?.length) {
-        setAcademicStats(EMPTY_STATS)
+        setAcademicStats(getEmptyStats(totalSubjects))
         setLoading(false)
         return
       }
@@ -616,20 +677,20 @@ export function PupilBanner({
         : 0
 
       setAcademicStats({
-        termProgress: `${completedSubjects}/${TOTAL_SUBJECTS}`,
+        termProgress: `${completedSubjects}/${totalSubjects}`,
         completedSubjects,
-        totalSubjects: TOTAL_SUBJECTS,
+        totalSubjects,
         averagePercentage: avgPercentage,
         marksObtained: totalMarksObtained,
-        totalMarks: TOTAL_SUBJECTS * MARKS_PER_SUBJECT,
+        totalMarks: totalSubjects * MARKS_PER_SUBJECT,
         pendingTheoryCount: 0,
       })
     } catch {
-      setAcademicStats(EMPTY_STATS)
+      setAcademicStats(getEmptyStats(totalSubjects))
     } finally {
       setLoading(false)
     }
-  }, [pupilId, currentTerm, currentSession, propsAcademicStats])
+  }, [pupilId, currentTerm, currentSession, propsAcademicStats, totalSubjects])
 
   useEffect(() => {
     void fetchStats()
@@ -719,7 +780,7 @@ export function PupilBanner({
   // ─── Term complete ─────────────────────────────────────────────────────
   useEffect(() => {
     if (
-      academicStats.completedSubjects >= MINIMUM_SUBJECTS &&
+      academicStats.completedSubjects >= minimumSubjects &&
       !hasShownTermCompleteToast.current
     ) {
       hasShownTermCompleteToast.current = true
@@ -729,7 +790,7 @@ export function PupilBanner({
         { duration: 8000, position: 'top-center' }
       )
     }
-  }, [academicStats.completedSubjects])
+  }, [academicStats.completedSubjects, minimumSubjects])
 
   // ─── Welcome toast ─────────────────────────────────────────────────────
   useEffect(() => {
@@ -787,15 +848,26 @@ export function PupilBanner({
   )
 
   const { completedSubjects: completed, averagePercentage: avg, marksObtained, pendingTheoryCount } = academicStats
-  const isComplete = completed >= MINIMUM_SUBJECTS
-  const termProgress = Math.min(Math.round((completed / TOTAL_SUBJECTS) * 100), 100)
+
+  // ✅ Completion is measured against the LEVEL threshold (13 early / 20 primary)
+  const isComplete = completed >= minimumSubjects
+
+  // ✅ Progress hits a full 100% the moment the threshold is reached,
+  //    capped at 99% beforehand so it never shows "100% but not complete".
+  const termProgress = isComplete
+    ? 100
+    : Math.min(Math.round((completed / minimumSubjects) * 100), 99)
+
   const showRemark = avg > 0
   const remarkData = getRemarkData(avg)
   const avatarLetter = firstName.charAt(0).toUpperCase()
 
+  // "Almost there" kicks in at ~70% of the level's completion threshold
+  const almostThreshold = Math.max(1, Math.round(minimumSubjects * 0.7))
+
   const encouragement: 'complete' | 'almost' | 'keepgoing' | null = isComplete
     ? 'complete'
-    : completed >= 15
+    : completed >= almostThreshold
       ? 'almost'
       : completed > 0
         ? 'keepgoing'
@@ -882,7 +954,7 @@ export function PupilBanner({
           {isComplete && (
             <motion.span animate={{ scale: [1, 1.05, 1] }} transition={{ duration: 1.2, repeat: Infinity }}>
               <MetaBadge tone="yellow">
-                🏆 {completed}/{TOTAL_SUBJECTS} Complete!
+                🏆 {completed}/{totalSubjects} Complete!
               </MetaBadge>
             </motion.span>
           )}
@@ -982,7 +1054,7 @@ export function PupilBanner({
             >
               {pupilClass && <ClassBadge icon={GraduationCap}>{pupilClass}</ClassBadge>}
               {classArm && <ClassBadge icon={Pencil}>{classArm}</ClassBadge>}
-              <ClassBadge icon={BookOpen}>{TOTAL_SUBJECTS} Subjects</ClassBadge>
+              <ClassBadge icon={BookOpen}>{totalSubjects} Subjects</ClassBadge>
               <ClassBadge icon={Target} tone="emerald">{termProgress}% Complete</ClassBadge>
               {pendingTheoryCount > 0 && (
                 <ClassBadge icon={FileText} tone="orange">{pendingTheoryCount} Pending</ClassBadge>
@@ -1000,11 +1072,11 @@ export function PupilBanner({
             value={
               <span className="flex items-baseline justify-center gap-0.5">
                 {completed}
-                <span className="text-base font-bold opacity-60">/{TOTAL_SUBJECTS}</span>
+                <span className="text-base font-bold opacity-60">/{totalSubjects}</span>
               </span>
             }
             label="Subjects Done"
-            sub={isComplete ? `✅ ${MINIMUM_SUBJECTS}+ Complete!` : `${termProgress}% completed`}
+            sub={isComplete ? `✅ ${minimumSubjects}+ Complete!` : `${termProgress}% completed`}
             pulse={isComplete}
           />
 
@@ -1055,6 +1127,7 @@ export function PupilBanner({
               variant={encouragement}
               firstName={firstName}
               completed={completed}
+              totalSubjects={totalSubjects}
             />
           )}
         </AnimatePresence>

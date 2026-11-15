@@ -76,7 +76,7 @@ const MANAGEMENT_TILES = [
     statLabel: null,
   },
   {
-    href: '/admin/broad-sheet',
+    href: '/admin/broadsheet',
     icon: BarChart3,
     label: 'Broad Sheet',
     desc: 'Class-wide performance analytics',
