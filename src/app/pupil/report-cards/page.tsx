@@ -1,6 +1,5 @@
 /* eslint-disable @next/next/no-img-element */
 /* eslint-disable @typescript-eslint/no-unused-vars */
-/* eslint-disable react/no-unescaped-entities */
 /* eslint-disable react-hooks/set-state-in-effect */
 /* eslint-disable @typescript-eslint/no-explicit-any */
 'use client'
@@ -82,7 +81,6 @@ interface TermOption {
   label: string
 }
 
-// ─── Default school ──────────────────────────────────────────────────────────
 const DEFAULT_SCHOOL: SchoolSettings = {
   name: 'VINCOLLINS SCHOOLS',
   address: '7/9 Lawani Street, off Ishaga Rd, Surulere, Lagos',
@@ -91,7 +89,81 @@ const DEFAULT_SCHOOL: SchoolSettings = {
   motto: 'Geared Towards Excellence',
 }
 
-// ─── Global Utility Helper Functions ───────────────────────────────────────
+// ─── 11-Tier Evaluated Performance Fallbacks ────────────────────────────────
+const getEvaluatedComments = (name: string, avg: number, gender?: string) => {
+  const isFemale = gender?.toLowerCase() === 'female' || gender?.toLowerCase() === 'f'
+  const pronoun = isFemale ? 'She' : 'He'
+  const possessive = isFemale ? 'Her' : 'His'
+  const objective = isFemale ? 'her' : 'him'
+  const fmt = avg.toFixed(1)
+
+  if (avg >= 90) {
+    return {
+      teacher: `${name} has exhibited an extraordinary standard of academic excellence (${fmt}%). ${pronoun} consistently demonstrates exceptional critical thinking and subject mastery.`,
+      principal: `An extraordinary and distinguished academic achievement (${fmt}%). ${name} exemplifies diligence, discipline, and exemplary character.`,
+    }
+  }
+  if (avg >= 85) {
+    return {
+      teacher: `${name} produced an excellent academic record with a commendable ${fmt}% average. ${pronoun} exhibits remarkable diligence and intellectual curiosity.`,
+      principal: `An excellent result reflecting sustained dedication and high intellectual rigor (${fmt}%). Keep aiming for the summit!`,
+    }
+  }
+  if (avg >= 80) {
+    return {
+      teacher: `${name} demonstrated a very good academic standard this term, securing ${fmt}%. ${pronoun} is hardworking, attentive, and dependable.`,
+      principal: `A very impressive performance (${fmt}%). ${name} shows high academic promise and admirable focus.`,
+    }
+  }
+  if (avg >= 75) {
+    return {
+      teacher: `${name} performed well this term with an average of ${fmt}%. ${pronoun} displays a positive attitude toward learning and is making steady strides.`,
+      principal: `A good and steady academic outing (${fmt}%). With a little more push in core subjects, ${name} will cross into top distinction.`,
+    }
+  }
+  if (avg >= 70) {
+    return {
+      teacher: `${name} achieved an above-average standing (${fmt}%). ${possessive} effort is praiseworthy, and consistent revision will elevate ${objective} higher.`,
+      principal: `A commendable performance (${fmt}%). ${name} is progressing positively and is encouraged to maintain this momentum.`,
+    }
+  }
+  if (avg >= 65) {
+    return {
+      teacher: `${name} attained a satisfactory result with an average of ${fmt}%. Greater concentration and active classroom engagement will yield higher marks.`,
+      principal: `A satisfactory outcome (${fmt}%). ${name} has the capacity to perform significantly better with increased dedication.`,
+    }
+  }
+  if (avg >= 60) {
+    return {
+      teacher: `${name} maintained a fair academic standing of ${fmt}%. ${pronoun} has the capacity to perform better with structured daily revision.`,
+      principal: `An acceptable performance (${fmt}%), but there is ample room for growth. A disciplined home study schedule is advised.`,
+    }
+  }
+  if (avg >= 55) {
+    return {
+      teacher: `${name} recorded an average of ${fmt}%. ${pronoun} must minimize distractions and adopt a more disciplined approach to studies.`,
+      principal: `Below expected academic standard (${fmt}%). We recommend structured remedial guidance and closer supervision at home.`,
+    }
+  }
+  if (avg >= 50) {
+    return {
+      teacher: `${name} achieved a borderline pass (${fmt}%). Focused remedial guidance and intense practice in core subjects are needed.`,
+      principal: `Marginal academic standing (${fmt}%). Urgent academic intervention and dedicated supervision are necessary for ${name}.`,
+    }
+  }
+  if (avg >= 45) {
+    return {
+      teacher: `${name}'s academic output is weak this term (${fmt}%). Immediate remedial intervention and structured home supervision are essential.`,
+      principal: `Unsatisfactory result (${fmt}%). Immediate corrective measures, regular revision, and extra tuition are strongly advised.`,
+    }
+  }
+  return {
+    teacher: `A very concerning result (${fmt}%). ${name} requires intensive remedial support across all foundational subjects.`,
+    principal: `Critical academic standing (${fmt}%). Intensive foundational rebuilding and daily supervised study are critical.`,
+  }
+}
+
+// ─── Normalization & Display Maps ──────────────────────────────────────────
 const normalizeSubjectName = (name: string): string => {
   const map: Record<string, string> = {
     'English': 'English', 'Eng': 'English',
@@ -117,8 +189,8 @@ const normalizeSubjectName = (name: string): string => {
 }
 
 const SUBJECT_DISPLAY_NAMES: Record<string, string> = {
-  'Christian Religious Studies': 'Christian Religious Studies',
-  'Physical and Health Education': 'Physical and Health Education',
+  'Christian Religious Studies': 'CRS',
+  'Physical and Health Education': 'PHE',
   'Computer Education': 'Computer Education',
   'Quantitative Reasoning': 'Quantitative Reasoning',
   'Verbal Reasoning': 'Verbal Reasoning',
@@ -138,9 +210,7 @@ export type SchoolLevel = 'Primary' | 'Nursery' | 'Kindergarten' | 'Playgroup'
 const getSchoolLevel = (className?: string): SchoolLevel => {
   if (!className) return 'Primary'
   const lower = className.toLowerCase().trim()
-  if (lower.includes('kindergarten') || /\bkg\b/.test(lower)) {
-    return 'Kindergarten'
-  }
+  if (lower.includes('kindergarten') || /\bkg\b/.test(lower)) return 'Kindergarten'
   if (lower.includes('primary') || (lower.includes('p') && /\d/.test(lower)) ||
       ['p1', 'p2', 'p3', 'p4', 'p5', 'p6'].some(p => lower.includes(p)) ||
       lower.includes('basic')) {
@@ -192,12 +262,12 @@ const buildReportSubjectRows = (scores: SubjectScore[]): SubjectScore[] => {
 
 const getRemark = (score: number): string => {
   if (score >= 80) return 'Excellent'
-  else if (score >= 70) return 'Very Good'
-  else if (score >= 60) return 'Good'
-  else if (score >= 50) return 'Satisfactory'
-  else if (score >= 45) return 'Average'
-  else if (score > 0) return 'Fair'
-  else return 'Not graded'
+  if (score >= 70) return 'Very Good'
+  if (score >= 60) return 'Good'
+  if (score >= 50) return 'Satisfactory'
+  if (score >= 45) return 'Average'
+  if (score > 0) return 'Fair'
+  return 'Not graded'
 }
 
 const getRemarkPillColor = (remark: string): string => {
@@ -250,7 +320,6 @@ function StarRating({ rating, max = 5 }: { rating: number; max?: number }) {
   )
 }
 
-// ─── Format Name Helper ────────────────────────────────────────────────────
 const formatPersonName = (p: any): string => {
   if (!p) return ''
   const prefix = p.title ? `${p.title.trim()} ` : ''
@@ -263,14 +332,13 @@ const formatPersonName = (p: any): string => {
   return ''
 }
 
-// ─── Multi-Strategy Class Teacher Name Resolver ────────────────────────────
+// ─── Multi-Strategy Class Teacher Resolver ──────────────────────────────────
 const resolveClassTeacherName = async (
   rawClassName: string,
   matchedCard: any,
   studentProfile: any,
   rawScores: any[]
 ): Promise<string> => {
-  // 1. Direct fields from the report card itself
   const directCardTeacher =
     matchedCard?.class_teacher_name ||
     matchedCard?.teacher_name ||
@@ -281,7 +349,6 @@ const resolveClassTeacherName = async (
     return directCardTeacher.trim()
   }
 
-  // 2. Direct field from student profile
   const directProfileTeacher =
     studentProfile?.class_teacher_name ||
     studentProfile?.teacher_name ||
@@ -290,7 +357,6 @@ const resolveClassTeacherName = async (
     return directProfileTeacher.trim()
   }
 
-  // 3. Direct field from scores payload
   if (Array.isArray(rawScores) && rawScores.length > 0) {
     for (const sc of rawScores) {
       if (sc?.teacher_name && typeof sc.teacher_name === 'string' && sc.teacher_name.trim()) {
@@ -301,46 +367,27 @@ const resolveClassTeacherName = async (
 
   const cls = (rawClassName || matchedCard?.class || matchedCard?.class_name || studentProfile?.class || '').trim()
 
-  // Generate class aliases to match loose database naming
   const getAliases = (name: string): string[] => {
     if (!name) return []
     const lower = name.toLowerCase().trim()
     const aliases = new Set<string>([name.trim(), lower])
     if (lower.includes('kindergarten') || lower.includes('kg')) {
-      aliases.add('Kindergarten')
-      aliases.add('Kindergarten 1')
-      aliases.add('Kindergarten 2')
-      aliases.add('KG')
-      aliases.add('KG 1')
-      aliases.add('KG 2')
-      aliases.add('KG1')
-      aliases.add('KG2')
+      aliases.add('Kindergarten'); aliases.add('Kindergarten 1'); aliases.add('Kindergarten 2')
+      aliases.add('KG'); aliases.add('KG 1'); aliases.add('KG 2'); aliases.add('KG1'); aliases.add('KG2')
     }
     if (lower.includes('nursery') || lower.includes('n')) {
-      aliases.add('Nursery')
-      aliases.add('Nursery 1')
-      aliases.add('Nursery 2')
-      aliases.add('Nursery 3')
-      aliases.add('N1')
-      aliases.add('N2')
-      aliases.add('N3')
+      aliases.add('Nursery'); aliases.add('Nursery 1'); aliases.add('Nursery 2'); aliases.add('Nursery 3')
+      aliases.add('N1'); aliases.add('N2'); aliases.add('N3')
     }
     if (lower.includes('playgroup') || lower.includes('play group') || lower.includes('creche')) {
-      aliases.add('Playgroup')
-      aliases.add('Play Group')
-      aliases.add('Creche')
-      aliases.add('Pre-School')
+      aliases.add('Playgroup'); aliases.add('Play Group'); aliases.add('Creche'); aliases.add('Pre-School')
     }
     if (lower.includes('primary') || lower.includes('basic') || lower.includes('p') || lower.includes('grade')) {
       const match = lower.match(/\d+/)
       if (match) {
         const num = match[0]
-        aliases.add(`Primary ${num}`)
-        aliases.add(`Basic ${num}`)
-        aliases.add(`Grade ${num}`)
-        aliases.add(`P${num}`)
-        aliases.add(`P ${num}`)
-        aliases.add(`Class ${num}`)
+        aliases.add(`Primary ${num}`); aliases.add(`Basic ${num}`); aliases.add(`Grade ${num}`)
+        aliases.add(`P${num}`); aliases.add(`P ${num}`); aliases.add(`Class ${num}`)
       }
     }
     return Array.from(aliases)
@@ -348,12 +395,8 @@ const resolveClassTeacherName = async (
 
   const classAliases = getAliases(cls)
 
-  // 4. Query `teacher_classes` table
   try {
-    const { data: tcRows } = await supabase
-      .from('teacher_classes')
-      .select('*')
-
+    const { data: tcRows } = await supabase.from('teacher_classes').select('*')
     if (tcRows && tcRows.length > 0) {
       const matchedTc = tcRows.find((tc: any) => {
         const tcCls = (tc.class_name || tc.class || '').toLowerCase().trim()
@@ -380,12 +423,8 @@ const resolveClassTeacherName = async (
     console.warn('teacher_classes lookup error:', err)
   }
 
-  // 5. Query `classes` table
   try {
-    const { data: classRows } = await supabase
-      .from('classes')
-      .select('*')
-
+    const { data: classRows } = await supabase.from('classes').select('*')
     if (classRows && classRows.length > 0) {
       const matchedClass = classRows.find((c: any) => {
         const cName = (c.name || c.class_name || c.title || '').toLowerCase().trim()
@@ -414,7 +453,6 @@ const resolveClassTeacherName = async (
     console.warn('classes lookup error:', err)
   }
 
-  // 6. Query `profiles` table directly for teachers assigned to this class
   try {
     const { data: teachers } = await supabase
       .from('profiles')
@@ -437,7 +475,6 @@ const resolveClassTeacherName = async (
     console.warn('profiles teacher lookup error:', err)
   }
 
-  // 7. Resolve ID from report card creator / generator
   const creatorId = matchedCard?.teacher_id || matchedCard?.generated_by || matchedCard?.created_by || matchedCard?.uploaded_by
   if (creatorId) {
     try {
@@ -455,40 +492,6 @@ const resolveClassTeacherName = async (
     }
   }
 
-  // 8. Resolve ID from scores creator / uploaded_by
-  if (Array.isArray(rawScores) && rawScores.length > 0) {
-    const scoreUserId = rawScores[0]?.teacher_id || rawScores[0]?.uploaded_by || rawScores[0]?.created_by
-    if (scoreUserId) {
-      try {
-        const { data: scoreUser } = await supabase
-          .from('profiles')
-          .select('full_name, display_name, name, first_name, last_name, title')
-          .eq('id', scoreUserId)
-          .maybeSingle()
-        if (scoreUser) {
-          const formatted = formatPersonName(scoreUser)
-          if (formatted) return formatted
-        }
-      } catch (err) {
-        console.warn('score user lookup error:', err)
-      }
-    }
-  }
-
-  // 9. First available teacher profile in early years
-  try {
-    const { data: anyTeacher } = await supabase
-      .from('profiles')
-      .select('full_name, display_name, name, first_name, last_name, title')
-      .eq('role', 'teacher')
-      .limit(1)
-      .maybeSingle()
-    if (anyTeacher) {
-      const formatted = formatPersonName(anyTeacher)
-      if (formatted) return formatted
-    }
-  } catch (err) {}
-
   return 'Class Educator'
 }
 
@@ -499,7 +502,6 @@ export default function PupilReportCardPage() {
   const [loading, setLoading] = useState(true)
   const [school, setSchool] = useState<SchoolSettings>(DEFAULT_SCHOOL)
 
-  // ─── Term State with Fallback ──────────────────────────────────────────────
   const [availableTerms, setAvailableTerms] = useState<TermOption[]>([
     { value: 'First', label: 'First' },
     { value: 'Second', label: 'Second' },
@@ -521,7 +523,6 @@ export default function PupilReportCardPage() {
   const [classTeacher, setClassTeacher] = useState('Class Educator')
   const [resumptionDate, setResumptionDate] = useState<string | null>(null)
 
-  // ─── React to Print Handler ────────────────────────────────────────────────
   const triggerReactPrint = useReactToPrint({
     contentRef: printRef,
     documentTitle: `Report_${student?.display_name || student?.full_name || 'Pupil'}_${selectedTerm}_${selectedYear}`,
@@ -568,7 +569,6 @@ export default function PupilReportCardPage() {
     }
   }
 
-  // ─── Load school settings ──────────────────────────────────────────────────
   const loadSchoolSettings = useCallback(async () => {
     try {
       const { data } = await supabase.from('school_settings').select('*').maybeSingle()
@@ -588,7 +588,6 @@ export default function PupilReportCardPage() {
     }
   }, [])
 
-  // ─── Load terms from database ───────────────────────────────────────────────
   const loadTerms = useCallback(async () => {
     try {
       const { data: termsData, error: termsError } = await supabase
@@ -665,7 +664,6 @@ export default function PupilReportCardPage() {
     }
   }, [])
 
-  // ─── Fetch Next Term Resumption Date ────────────────────────────────────────
   const fetchResumptionDate = useCallback(async (currentTerm?: string, currentSession?: string) => {
     try {
       const { data: sysSetting } = await supabase
@@ -708,7 +706,6 @@ export default function PupilReportCardPage() {
     return null
   }, [])
 
-  // ─── Load scores + report card ──────────────────────────────────────────
   const loadScores = useCallback(async () => {
     setLoading(true)
     setHasReport(false)
@@ -720,7 +717,6 @@ export default function PupilReportCardPage() {
       const { data: { user } } = await supabase.auth.getUser()
       if (!user) { router.push('/portal'); return }
 
-      // ─── 1. Get student profile ──────────────────────────────────────────
       const { data: sd, error: sdError } = await supabase
         .from('profiles')
         .select('*')
@@ -734,7 +730,6 @@ export default function PupilReportCardPage() {
       }
       setStudent(sd)
 
-      // ─── 2. Fetch student report cards ───────────────────────────────────
       const { data: reportCardsList, error: rcListError } = await supabase
         .from('report_cards')
         .select('*')
@@ -764,7 +759,6 @@ export default function PupilReportCardPage() {
       }
       setReportCard(matchedCard)
 
-      // ─── 3. Load Subject Scores from primary_scores ───────────────────────
       const { data: scores } = await supabase
         .from('primary_scores')
         .select('*')
@@ -777,12 +771,10 @@ export default function PupilReportCardPage() {
         rawScores = matchedCard.subjects || matchedCard.subjects_data || []
       }
 
-      // ─── 4. Fetch Real Class Teacher Name Dynamically ─────────────────────
       const studentClass = matchedCard.class || matchedCard.class_name || sd.class || ''
       const teacherName = await resolveClassTeacherName(studentClass, matchedCard, sd, rawScores)
       setClassTeacher(teacherName)
 
-      // ─── 5. Resumption Date ────────────────────────────────────────────────
       const dynamicResume = await fetchResumptionDate(selectedTerm, selectedYear)
       if (dynamicResume) setResumptionDate(dynamicResume)
 
@@ -792,7 +784,6 @@ export default function PupilReportCardPage() {
         return
       }
 
-      // ─── 6. Build SubjectScore[] ──────────────────────────────────────────
       const processed: SubjectScore[] = rawScores.map((s: any) => {
         const ca = Number(s.ca_score ?? s.ca ?? 0)
         const exam = Number(s.exam_score ?? s.exam ?? 0)
@@ -810,7 +801,6 @@ export default function PupilReportCardPage() {
         }
       })
 
-      // ─── 7. Score-driven rendering ─────────────────────────────────────────
       const sortedSubjects = buildReportSubjectRows(processed)
       setSubjects(sortedSubjects)
       setHasReport(true)
@@ -821,10 +811,14 @@ export default function PupilReportCardPage() {
       setAverageScore(avg)
       setOverallRemark(getRemark(avg))
 
-      const tComment = matchedCard.teacher_comment || matchedCard.teacher_comments || matchedCard.teacher_remark || ''
-      const pComment = matchedCard.principal_comment || matchedCard.principal_comments || matchedCard.principal_remark || matchedCard.headmaster_comment || ''
-      setTeacherComment(tComment)
-      setPrincipalComment(pComment)
+      const dbT = matchedCard.teacher_comment || matchedCard.teacher_comments || matchedCard.teacher_remark || ''
+      const dbP = matchedCard.principal_comment || matchedCard.principal_comments || matchedCard.principal_remark || matchedCard.headmaster_comment || ''
+
+      const studentName = sd.display_name || sd.full_name || 'Student'
+      const evaluated = getEvaluatedComments(studentName, avg, sd.gender)
+
+      setTeacherComment(dbT.trim() ? dbT.trim() : evaluated.teacher)
+      setPrincipalComment(dbP.trim() ? dbP.trim() : evaluated.principal)
     } catch (e) {
       console.error('Error loading report card:', e)
       toast.error('Failed to load report card')
@@ -833,7 +827,6 @@ export default function PupilReportCardPage() {
     }
   }, [selectedTerm, selectedYear, router, fetchResumptionDate])
 
-  // ─── Initial Load ─────────────────────────────────────────────────────────
   useEffect(() => {
     const init = async () => {
       await Promise.all([loadSchoolSettings(), loadTerms()])
@@ -868,7 +861,7 @@ export default function PupilReportCardPage() {
   }
 
   const fullName = student.display_name || student.full_name || 'Student'
-  const fmtAvg = averageScore.toFixed(2)
+  const fmtAvg = averageScore.toFixed(1)
   const termLabel = availableTerms.find(t => t.value === selectedTerm)?.label || selectedTerm
   const academicYear = selectedYear
   const totalMarksObtained = totalScore
@@ -1015,7 +1008,7 @@ export default function PupilReportCardPage() {
       {/*  CONTINUOUS ASSESSMENT REPORT SHEET (SINGLE-PAGE CERTIFICATE)   */}
       {/* ═══════════════════════════════════════════════════════════════ */}
       {hasReport && (
-        <div ref={printRef} className="print-card">
+        <div ref={printRef} className="print-card font-sans">
           <div className="bg-white w-full shadow-xl print:shadow-none relative overflow-hidden text-slate-800">
             {/* Executive Board Frame */}
             <div className="absolute inset-0 border-[3px] border-blue-900 pointer-events-none" style={{ zIndex: 20 }} />
@@ -1047,7 +1040,6 @@ export default function PupilReportCardPage() {
             <div className="relative p-3.5 sm:p-5 print:p-3" style={{ zIndex: 2 }}>
               {/* Header Grid */}
               <div className="flex items-center gap-3 sm:gap-4 pb-2 border-b border-blue-900/20">
-                {/* School Crest */}
                 <div className="shrink-0 w-14 h-14 sm:w-16 sm:h-16 print:w-13 print:h-13 border border-blue-900 rounded-md flex items-center justify-center bg-white p-1 shadow-sm">
                   {school.logo_url ? (
                     <img src={school.logo_url} alt="School crest" className="w-full h-full object-contain" />
@@ -1056,7 +1048,6 @@ export default function PupilReportCardPage() {
                   )}
                 </div>
 
-                {/* Institutional Identity */}
                 <div className="flex-1 text-center min-w-0">
                   <h1 className="text-base sm:text-xl print:text-[17px] font-black text-blue-950 tracking-wider leading-none uppercase">
                     {fullSchoolName}
@@ -1078,12 +1069,11 @@ export default function PupilReportCardPage() {
                   <div className="mt-1 inline-flex items-center gap-1 bg-amber-50 border border-amber-200/80 rounded-full px-2.5 py-0.2">
                     <Award className="h-2.5 w-2.5 text-amber-700" />
                     <p className="text-[8.5px] print:text-[8px] italic text-amber-800 font-semibold tracking-wide">
-                      "{school.motto}"
+                      &ldquo;{school.motto}&rdquo;
                     </p>
                   </div>
                 </div>
 
-                {/* Passport Photo */}
                 <div
                   className={cn(
                     "shrink-0 overflow-hidden bg-slate-50 shadow-sm border border-blue-900 rounded-sm",
@@ -1113,7 +1103,7 @@ export default function PupilReportCardPage() {
                   </h2>
                   <div className="flex items-center justify-center gap-3 mt-0.5 text-[9px] print:text-[8.5px] text-blue-200 font-medium">
                     <span>ACADEMIC SESSION: {academicYear}</span>
-                    <span className="text-blue-400">•</span>
+                    <span className="text-blue-400">&bull;</span>
                     <span>{termLabel.toUpperCase()} TERM</span>
                   </div>
                 </div>
@@ -1233,12 +1223,12 @@ export default function PupilReportCardPage() {
                       </tbody>
                       <tfoot>
                         <tr className="bg-blue-50 border-t border-blue-900 text-blue-950 font-black">
-                          <td className="px-2 py-1 uppercase text-[8.5px] tracking-wide border-r border-blue-200">Cumulative Summary</td>
+                          <td className="px-2 py-1 uppercase text-[8.5px] tracking-wide border-r border-blue-200">Summary Totals</td>
                           <td colSpan={2} className="px-1 py-1 text-center text-[8px] uppercase tracking-wider text-slate-600 border-r border-blue-200">
-                            Obtained / Average
+                            Avg: {fmtAvg}%
                           </td>
                           <td className="px-1 py-1 text-center text-[10px] tabular-nums border-r border-blue-200">{totalScore}</td>
-                          <td className="px-1 py-1 text-center text-[10px] tabular-nums">{fmtAvg}%</td>
+                          <td className="px-2 py-1 text-center text-[8.5px] font-black text-blue-900 uppercase">{overallRemark}</td>
                         </tr>
                       </tfoot>
                     </table>
@@ -1248,7 +1238,7 @@ export default function PupilReportCardPage() {
                   <div className="grid grid-cols-2 gap-2 text-[8.5px] print:text-[8px]">
                     <div className="border border-emerald-300 bg-emerald-50/70 rounded px-2 py-1 flex items-center justify-between">
                       <span className="font-bold text-emerald-900 flex items-center gap-1">
-                        <TrendingUp className="h-3 w-3 text-emerald-700" /> Strongest Subject:
+                        <TrendingUp className="h-3 w-3 text-emerald-700" /> Strongest:
                       </span>
                       <span className="font-black text-emerald-800 truncate">
                         {bestSubject ? `${bestSubject.subject_display} (${bestSubject.total}%)` : '—'}
@@ -1267,7 +1257,6 @@ export default function PupilReportCardPage() {
 
                 {/* Behavioral & Scale Column */}
                 <div className="flex flex-col gap-1.5">
-                  {/* Affective Domain */}
                   <div className="border border-blue-950 rounded overflow-hidden bg-white">
                     <div className="bg-blue-950 text-white px-2 py-0.8 text-[8px] font-black uppercase tracking-wider text-center">
                       Affective Domain
@@ -1282,7 +1271,6 @@ export default function PupilReportCardPage() {
                     </div>
                   </div>
 
-                  {/* Psychomotor Skills */}
                   <div className="border border-blue-950 rounded overflow-hidden bg-white">
                     <div className="bg-blue-950 text-white px-2 py-0.8 text-[8px] font-black uppercase tracking-wider text-center">
                       Psychomotor Skills
@@ -1297,10 +1285,9 @@ export default function PupilReportCardPage() {
                     </div>
                   </div>
 
-                  {/* Rating Key & Grading Scale */}
                   <div className="border border-blue-900/30 rounded overflow-hidden bg-white">
                     <div className="bg-blue-50 text-blue-950 px-1.5 py-0.5 text-[7.5px] font-black uppercase tracking-wider text-center border-b border-blue-100">
-                      Standard Grading & Trait Key
+                      Standard Grading &amp; Trait Key
                     </div>
                     <div className="p-1.5 space-y-1 text-[7.5px] print:text-[7px]">
                       <div className="grid grid-cols-2 gap-x-1 gap-y-[1px] border-b border-slate-100 pb-1">
@@ -1340,16 +1327,15 @@ export default function PupilReportCardPage() {
 
               {/* Remarks & Signatures Section */}
               <div className="grid grid-cols-2 gap-2 mt-2">
-                {/* Class Teacher Appraisal */}
                 <div className="border border-blue-950 rounded overflow-hidden bg-white flex flex-col min-h-[78px] print:min-h-[72px]">
                   <div className="bg-blue-950 text-white px-2 py-0.8 text-[8px] font-black uppercase tracking-wider flex items-center justify-between">
                     <span className="flex items-center gap-1">
-                      <FileText className="h-2.5 w-2.5" /> Class Teacher's Appraisal
+                      <FileText className="h-2.5 w-2.5" /> Class Teacher&apos;s Appraisal
                     </span>
                     <span className="text-[7px] text-blue-200">Official Remark</span>
                   </div>
                   <div className="p-1.5 flex-1 text-[8.5px] print:text-[8px] italic text-slate-700 leading-snug">
-                    {teacherComment || <span className="text-slate-400 not-italic">Teacher appraisal logged on file.</span>}
+                    &ldquo;{teacherComment}&rdquo;
                   </div>
                   <div className="px-2 py-1 bg-slate-50 border-t border-slate-200 flex items-center justify-between text-[7.5px] text-slate-600">
                     <span className="font-bold text-blue-950">Teacher: {classTeacher}</span>
@@ -1360,16 +1346,15 @@ export default function PupilReportCardPage() {
                   </div>
                 </div>
 
-                {/* Head Teacher Decision */}
                 <div className="border border-blue-950 rounded overflow-hidden bg-white flex flex-col min-h-[78px] print:min-h-[72px]">
                   <div className="bg-blue-950 text-white px-2 py-0.8 text-[8px] font-black uppercase tracking-wider flex items-center justify-between">
                     <span className="flex items-center gap-1">
-                      <ClipboardCheck className="h-2.5 w-2.5" /> Head Teacher's Decision
+                      <ClipboardCheck className="h-2.5 w-2.5" /> Head Teacher&apos;s Decision
                     </span>
                     <span className="text-[7px] text-blue-200">Official Endorsement</span>
                   </div>
                   <div className="p-1.5 flex-1 text-[8.5px] print:text-[8px] italic text-slate-700 leading-snug">
-                    {principalComment || <span className="text-slate-400 not-italic">Head Teacher decision certified and recorded.</span>}
+                    &ldquo;{principalComment}&rdquo;
                   </div>
                   <div className="px-2 py-1 bg-slate-50 border-t border-slate-200 flex items-center justify-between text-[7.5px] text-slate-600">
                     <span className="font-bold text-blue-950">Stamp &amp; Signature</span>
@@ -1397,7 +1382,7 @@ export default function PupilReportCardPage() {
 
       {/* ── Screen Footer ─────────────────────────────────────────────────── */}
       <div className="no-print text-center text-xs text-slate-400 pt-4 mt-6 border-t border-slate-200/50">
-        <p>{school.name} • Continuous Assessment Portal</p>
+        <p>{school.name} &bull; Continuous Assessment Portal</p>
         <p className="mt-1">&copy; {new Date().getFullYear()} {school.name}. All rights reserved.</p>
       </div>
     </div>

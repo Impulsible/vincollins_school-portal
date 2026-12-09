@@ -15,11 +15,11 @@ import {
   Loader2, Printer, Download, ArrowLeft, TrendingUp, TrendingDown,
   School, Mail, Phone, User, FileX, FileText, Edit3,
   RotateCcw, Award, Star, MapPin, CalendarDays,
-  ClipboardCheck, Wand2
+  ClipboardCheck, Wand2, Sparkles
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
-// ─── PRIMARY SUBJECTS & CONFIGURATION ──────────────────────────────────────
+// ─── DOMAINS & CONFIGURATION ───────────────────────────────────────────────
 const AFFECTIVE_DOMAIN = [
   { id: 'honesty', name: 'Honesty' },
   { id: 'neatness', name: 'Neatness' },
@@ -110,107 +110,116 @@ const DEFAULT_SCHOOL: SchoolSettings = {
   motto: 'Geared Towards Excellence',
 }
 
-// ─── UNIQUE COMMENT POOLS BY CLASS & PERFORMANCE ──────────────────────────
-type ClassCategory = 'early_years' | 'primary' | 'secondary'
+// ─── 11-TIER PERFORMANCE EVALUATION LOCAL FALLBACKS ─────────────────────────
+interface PerformanceTiers {
+  outstanding: string[]    // 90 - 100%
+  excellent: string[]      // 85 - 89%
+  veryGood: string[]       // 80 - 84%
+  good: string[]           // 75 - 79%
+  aboveAverage: string[]   // 70 - 74%
+  satisfactory: string[]   // 65 - 69%
+  average: string[]        // 60 - 64%
+  belowAverage: string[]   // 55 - 59%
+  marginal: string[]       // 50 - 54%
+  poor: string[]           // 45 - 49%
+  veryPoor: string[]       // 0 - 44%
+}
 
-const EARLY_YEARS_PRINCIPAL_BANK = [
-  "A wonderful and joyful start to school life. Keep encouraging {name} with stories and hands-on play at home.",
-  "{name} is blossoming beautifully this term. We are proud of the steady social and cognitive progress made.",
-  "Delightful effort throughout the term! Continue to nurture {name}'s natural curiosity and enthusiasm.",
-  "{name} is a cherished member of our early years family. We look forward to more cheerful discoveries ahead.",
-  "Commendable progress in early learning routines and coordination. Well done, {name}!",
-  "{name} brings wonderful energy to school and engages warmly with teachers and classmates.",
-  "An encouraging foundation is being built. Consistent support at home will help {name} blossom even more.",
-  "We are truly proud of {name}'s pleasant manners and willingness to try new learning experiences.",
-  "{name} is growing in confidence and independence every single day. Keep up the great guidance at home.",
-  "A delightful term of milestones and joy. {name} has adjusted admirably to classroom activities.",
-  "{name} shows lovely curiosity during circle time and rhyme sessions. A promising young learner!",
-  "Great enthusiasm shown in creative and sensory activities. Keep encouraging {name} to express ideas.",
-  "{name} is building healthy social habits and interacts kindly with peers. We celebrate this growth.",
-  "Wonderful progress observed in speech, listening, and fine motor skills. Keep shining, {name}!",
-  "{name} is settling in with increasing focus and cheerfulness. A very promising beginning.",
-]
-
-const PRIMARY_PRINCIPAL_BANK: Record<'distinction' | 'very_good' | 'good' | 'pass' | 'remedial', string[]> = {
-  distinction: [
-    "An outstanding academic performance! {name} exemplifies diligence, discipline, and exemplary character.",
-    "Remarkable brilliance and consistent dedication. {name} is a true pride to the entire school community.",
-    "Exemplary results! {name}'s high standard of scholarship and focus sets a magnificent example for peers.",
-    "A distinguished achievement. With this level of curiosity and hard work, {name} will continue to excel.",
-    "Superb academic outing! We commend {name} for combining academic excellence with admirable conduct.",
-    "Flawless dedication and impressive intellect. Keep aiming for the highest summits, {name}!",
+const TEACHER_COMMENT_BANK: PerformanceTiers = {
+  outstanding: [
+    "{name} has exhibited an extraordinary standard of academic excellence this term with an average of {avg}%. {pronoun} consistently demonstrates exceptional critical thinking, thorough subject mastery, and exemplary classroom conduct.",
+    "A truly phenomenal academic performance by {name} ({avg}%). {possessive} dedication to perfection and active participation make {objective} a role model for all peers.",
   ],
-  very_good: [
-    "A very impressive performance. {name} has demonstrated what consistent study and discipline produce.",
-    "Commendable result! {name} shows high academic potential and approaches every task with seriousness.",
-    "Very pleasing progress this term. Continued practice and focus will elevate {name} to distinction.",
-    "Great effort and praiseworthy achievement. We encourage {name} to maintain this wonderful momentum.",
-    "A solid and reliable academic standing. {name}'s dedication to excellence is clearly yielding rewards.",
+  excellent: [
+    "{name} has produced an excellent academic record with a commendable {avg}% average. {pronoun} exhibits remarkable diligence, intellectual curiosity, and high discipline across all subjects.",
+    "Superb academic output from {name} ({avg}%). {possessive} grasp of foundational concepts is commendable and {pronoun} works with commendable focus.",
+  ],
+  veryGood: [
+    "{name} demonstrated a very good academic standard this term, securing an average of {avg}%. {pronoun} is hardworking, attentive, and consistently delivers quality work.",
+    "A very strong academic showing from {name} ({avg}%). With sustained enthusiasm and focus, {pronoun} is well on the path to top honors next term.",
   ],
   good: [
-    "A good and commendable effort. {name} has a firm grasp of concepts and can achieve even higher marks.",
-    "Satisfactory achievement across subjects. With slightly deeper focus on core areas, {name} will shine brighter.",
-    "Good performance this term. We advise {name} to practice consistently and participate even more actively.",
-    "Steady and positive academic strides. {name} possesses the capability to reach top grades next term.",
-    "A commendable outing. A little more diligence in daily assignments will make {name}'s results outstanding.",
+    "{name} performed well this term with an average of {avg}%. {pronoun} displays a positive attitude toward learning and is making steady scholastic progress.",
+    "Good academic achievement by {name} ({avg}%). {pronoun} grasps concepts promptly and participates constructively during class lessons.",
   ],
-  pass: [
-    "An acceptable performance, but {name} has the capacity to perform significantly better with stricter study habits.",
-    "Fair progress recorded. We urge {name} to devote more time to revision and reduce classroom distractions.",
-    "Average academic standing. Regular reading and punctual submission of homework will help {name} improve.",
-    "Promising potential, but greater consistency is required. Closer academic supervision at home is advised.",
-    "{name} made a fair effort this term. Focused attention on challenging subjects will yield better outcomes.",
+  aboveAverage: [
+    "{name} achieved an above-average standing with an average of {avg}%. {possessive} effort is praiseworthy, though further attention in complex topics will raise {objective} to greater heights.",
+    "A commendable academic term for {name} ({avg}%). Continued regular revision at home will help {objective} achieve top-tier grades.",
   ],
-  remedial: [
-    "Needs focused attention and remedial practice in foundational subjects. {name} can succeed with concerted effort.",
-    "Below expectation this term. We strongly recommend a structured home revision timetable and extra guidance for {name}.",
-    "Room for considerable improvement. {name} must develop greater seriousness toward academic work.",
-    "Academic intervention is advised to build confidence in core topics. We believe {name} can turn this around.",
-    "{name} must cultivate disciplined study habits and seek teacher guidance promptly whenever topics are unclear.",
+  satisfactory: [
+    "{name} attained a satisfactory result with an average of {avg}%. {pronoun} shows genuine potential but must apply {objective}self more consistently in daily tasks.",
+    "A satisfactory performance by {name} ({avg}%). Greater concentration and active classroom engagement will yield significantly higher marks.",
+  ],
+  average: [
+    "{name} maintained a fair academic standing of {avg}% this term. {pronoun} has the capacity to perform better with structured revision and improved study habits.",
+    "An average academic outing for {name} ({avg}%). We encourage {objective} to dedicate more time to independent reading and homework completion.",
+  ],
+  belowAverage: [
+    "{name} recorded a below-average score of {avg}% this term. {pronoun} must minimize distractions and adopt a more disciplined approach to studies.",
+    "Academic performance is below expectation ({avg}%). {name} requires closer academic monitoring and consistent daily study at home.",
+  ],
+  marginal: [
+    "{name} achieved a borderline pass with an average of {avg}%. Focused remedial guidance and intense practice in core subjects are urgently needed.",
+    "A marginal academic standing ({avg}%). {name} must double {possessive} effort and seek clarification promptly whenever topics are challenging.",
+  ],
+  poor: [
+    "{name}'s academic performance is weak this term with an average of {avg}%. Immediate remedial intervention and structured home supervision are essential.",
+    "Weak result ({avg}%). {name} must show greater seriousness toward schoolwork and take comprehensive extra lessons.",
+  ],
+  veryPoor: [
+    "A very concerning result ({avg}%). {name} requires immediate parent-teacher consultation and intensive remedial support across all foundational subjects.",
+    "Critical academic underperformance ({avg}%). {name} must completely re-evaluate {possessive} study approach with direct supervision from teachers and parents.",
   ],
 }
 
-const SECONDARY_PRINCIPAL_BANK: Record<'distinction' | 'very_good' | 'good' | 'pass' | 'remedial', string[]> = {
-  distinction: [
-    "An extraordinary intellectual output. {name} sets a high benchmark for scholarship and maturity.",
-    "Exceptional analytical capability and academic drive. {name} is destined for distinguished academic success.",
-    "A stellar performance reflecting thorough preparation and intellectual rigor. Well done, {name}!",
-    "Outstanding result. {name}'s self-motivation and discipline are qualities of a true future leader.",
+const PRINCIPAL_COMMENT_BANK: PerformanceTiers = {
+  outstanding: [
+    "An extraordinary and distinguished academic achievement ({avg}%). {name} exemplifies diligence, integrity, and scholarly excellence. Keep shining brightly!",
+    "Outstanding performance! {name} has set a magnificent benchmark of scholarship and character. The school is immensely proud of {possessive} success.",
   ],
-  very_good: [
-    "Very commendable performance. {name} has shown maturity, focus, and a solid command of subjects.",
-    "Impressive scholastic standard. With sustained dedication, {name} will easily attain top distinction.",
-    "A high-caliber academic showing. We encourage {name} to maintain this focus throughout the session.",
+  excellent: [
+    "An excellent result reflecting sustained dedication and high intellectual rigor ({avg}%). Well done, {name}; continue to aim for the summit!",
+    "Highly commendable performance! {name} has demonstrated what disciplined study produces. Keep up this magnificent standard.",
+  ],
+  veryGood: [
+    "A very impressive performance ({avg}%). {name} shows high academic promise and admirable focus. Greater heights await next term.",
+    "Commendable achievement! With this level of consistency, {name} is poised for even greater scholastic honors.",
   ],
   good: [
-    "Good, commendable achievement. {name} understands subject matter well and should aim for mastery.",
-    "Solid academic progress. Thorough examination preparation will take {name} to the top percentile.",
-    "Pleasing performance. {name} is encouraged to sharpen analytical skills through wider reading.",
+    "A good and steady academic outing ({avg}%). {name} has a firm grasp of subject matter. Keep striving for excellence.",
+    "Good, solid result. With a little more push in core subjects, {name} will comfortably cross into top distinction.",
   ],
-  pass: [
-    "A fair performance. {name} needs to exhibit greater urgency and academic rigor in termly preparations.",
-    "Average standing. We advise {name} to manage time more strategically and cut down on non-academic distractions.",
+  aboveAverage: [
+    "A commendable performance ({avg}%). {name} is progressing positively and is encouraged to maintain this positive momentum.",
+    "Encouraging result. {name} has demonstrated praiseworthy competence. More thorough revision will produce top marks.",
   ],
-  remedial: [
-    "Below expected secondary standard. Immediate remedial revision and strict supervision are required for {name}.",
-    "Significant improvement is necessary. {name} must re-commit to disciplined study and seek guidance early.",
+  satisfactory: [
+    "A satisfactory outcome ({avg}%). {name} possesses the capability to perform much better with increased dedication and focus.",
+    "Fair progress made. Closer academic supervision at home will assist {name} in unlocking {possessive} full academic potential.",
+  ],
+  average: [
+    "An acceptable performance ({avg}%), but there is ample room for growth. {name} is advised to develop a more rigorous study schedule.",
+    "Average standing. We urge {name} to devote more time to home revision and active classroom participation.",
+  ],
+  belowAverage: [
+    "Below expected academic standard ({avg}%). We strongly recommend structured remedial guidance and closer supervision at home.",
+    "Room for significant improvement. {name} must adopt a more serious attitude toward academics next term.",
+  ],
+  marginal: [
+    "Marginal pass ({avg}%). Urgent academic intervention and dedicated parent-teacher collaboration are necessary for {name}.",
+    "Performance is on the borderline. Prompt remedial attention is advised to strengthen foundational competencies.",
+  ],
+  poor: [
+    "Unsatisfactory academic result ({avg}%). Immediate corrective measures, regular revision, and extra tuition are strongly advised.",
+    "Below expectation. {name} must re-dedicate {objective}self to serious academic work under strict supervision.",
+  ],
+  veryPoor: [
+    "Critical academic standing ({avg}%). A mandatory parent-teacher academic review is required to structure urgent remedial support for {name}.",
+    "Extremely concerning result. Intensive foundational rebuilding and daily supervised study are critical for {name}'s academic recovery.",
   ],
 }
 
-const UNIQUE_CLOSERS = [
-  "Keep shining brightly.",
-  "Greater heights ahead.",
-  "Continue with the same zeal.",
-  "We are proud of this growth.",
-  "The future is very bright.",
-  "Keep building on this solid foundation.",
-  "Excellence is within your grasp.",
-  "Stay focused and curious.",
-  "Congratulations on this milestone.",
-  "Your best is yet to come.",
-]
-
-// ─── GLOBAL UTILITY HELPER FUNCTIONS ───────────────────────────────────────
+// ─── HELPER UTILITIES ───────────────────────────────────────────────────────
 const normalizeSubjectName = (name: string): string => {
   const map: Record<string, string> = {
     'English': 'English', 'Eng': 'English',
@@ -274,17 +283,6 @@ const getSchoolLevel = (className?: string): SchoolLevel => {
   return 'Primary'
 }
 
-const getClassCategory = (className?: string): ClassCategory => {
-  const n = (className || '').toLowerCase()
-  if (/(play|creche|crèche|nursery|\bkg\b|kinder|reception|pre[\s-]?school|preschool|early)/.test(n)) {
-    return 'early_years'
-  }
-  if (/(jss|sss|\bjs\s?[1-3]|\bss\s?[1-3]|basic\s?[7-9]|grade\s?(7|8|9|10|11|12)|year\s?(7|8|9|10|11)|secondary|college)/.test(n)) {
-    return 'secondary'
-  }
-  return 'primary'
-}
-
 const getFirstName = (fullName?: string): string => {
   if (!fullName || typeof fullName !== 'string') return 'The student'
   const first = fullName.trim().split(/\s+/)[0]
@@ -313,6 +311,7 @@ const buildReportSubjectRows = (scores: SubjectScore[]): SubjectScore[] => {
     (Number(s.ca) || 0) > 0 ||
     (Number(s.exam) || 0) > 0 ||
     (Number(s.total) || 0) > 0
+
   const byName = new Map<string, SubjectScore>()
   for (const s of scores) {
     if (!s?.subject || !hasScore(s)) continue
@@ -326,6 +325,7 @@ const buildReportSubjectRows = (scores: SubjectScore[]): SubjectScore[] => {
       })
     }
   }
+
   return Array.from(byName.values())
     .sort((a, b) => {
       const oa = SUBJECT_ORDER[a.subject] ?? 999
@@ -389,7 +389,6 @@ function StarRating({ rating, max = 5 }: { rating: number; max?: number }) {
   )
 }
 
-// ─── Format Name Helper ────────────────────────────────────────────────────
 const formatPersonName = (p: any): string => {
   if (!p) return ''
   const prefix = p.title ? `${p.title.trim()} ` : ''
@@ -402,14 +401,14 @@ const formatPersonName = (p: any): string => {
   return ''
 }
 
-// ─── Comprehensive Class Teacher Resolution Engine ─────────────────────────
+// ─── DYNAMIC CLASS TEACHER RESOLVER ENGINE ─────────────────────────────────
 const resolveClassTeacherName = async (
   rawClassName: string,
   matchedCard: any,
   studentProfile: any,
   rawScores: any[]
 ): Promise<string> => {
-  // 1. Direct fields from the report card itself
+  // 1. Direct fields from the report card
   const directCardTeacher =
     matchedCard?.class_teacher_name ||
     matchedCard?.teacher_name ||
@@ -440,46 +439,27 @@ const resolveClassTeacherName = async (
 
   const cls = (rawClassName || matchedCard?.class || matchedCard?.class_name || studentProfile?.class || '').trim()
 
-  // Generate class aliases to match loose database naming
   const getAliases = (name: string): string[] => {
     if (!name) return []
     const lower = name.toLowerCase().trim()
     const aliases = new Set<string>([name.trim(), lower])
     if (lower.includes('kindergarten') || lower.includes('kg')) {
-      aliases.add('Kindergarten')
-      aliases.add('Kindergarten 1')
-      aliases.add('Kindergarten 2')
-      aliases.add('KG')
-      aliases.add('KG 1')
-      aliases.add('KG 2')
-      aliases.add('KG1')
-      aliases.add('KG2')
+      aliases.add('Kindergarten'); aliases.add('Kindergarten 1'); aliases.add('Kindergarten 2')
+      aliases.add('KG'); aliases.add('KG 1'); aliases.add('KG 2'); aliases.add('KG1'); aliases.add('KG2')
     }
     if (lower.includes('nursery') || lower.includes('n')) {
-      aliases.add('Nursery')
-      aliases.add('Nursery 1')
-      aliases.add('Nursery 2')
-      aliases.add('Nursery 3')
-      aliases.add('N1')
-      aliases.add('N2')
-      aliases.add('N3')
+      aliases.add('Nursery'); aliases.add('Nursery 1'); aliases.add('Nursery 2'); aliases.add('Nursery 3')
+      aliases.add('N1'); aliases.add('N2'); aliases.add('N3')
     }
     if (lower.includes('playgroup') || lower.includes('play group') || lower.includes('creche')) {
-      aliases.add('Playgroup')
-      aliases.add('Play Group')
-      aliases.add('Creche')
-      aliases.add('Pre-School')
+      aliases.add('Playgroup'); aliases.add('Play Group'); aliases.add('Creche'); aliases.add('Pre-School')
     }
     if (lower.includes('primary') || lower.includes('basic') || lower.includes('p') || lower.includes('grade')) {
       const match = lower.match(/\d+/)
       if (match) {
         const num = match[0]
-        aliases.add(`Primary ${num}`)
-        aliases.add(`Basic ${num}`)
-        aliases.add(`Grade ${num}`)
-        aliases.add(`P${num}`)
-        aliases.add(`P ${num}`)
-        aliases.add(`Class ${num}`)
+        aliases.add(`Primary ${num}`); aliases.add(`Basic ${num}`); aliases.add(`Grade ${num}`)
+        aliases.add(`P${num}`); aliases.add(`P ${num}`); aliases.add(`Class ${num}`)
       }
     }
     return Array.from(aliases)
@@ -487,25 +467,20 @@ const resolveClassTeacherName = async (
 
   const classAliases = getAliases(cls)
 
-  // 4. Query `teacher_classes` table
+  // 4. Query teacher_classes
   try {
-    const { data: tcRows } = await supabase
-      .from('teacher_classes')
-      .select('*')
-
+    const { data: tcRows } = await supabase.from('teacher_classes').select('*')
     if (tcRows && tcRows.length > 0) {
       const matchedTc = tcRows.find((tc: any) => {
         const tcCls = (tc.class_name || tc.class || '').toLowerCase().trim()
         return classAliases.some(a => a.toLowerCase() === tcCls || tcCls.includes(a.toLowerCase()) || a.toLowerCase().includes(tcCls))
       })
-
       if (matchedTc?.teacher_id) {
         const { data: tProfile } = await supabase
           .from('profiles')
           .select('full_name, display_name, name, first_name, last_name, title')
           .eq('id', matchedTc.teacher_id)
           .maybeSingle()
-
         if (tProfile) {
           const formatted = formatPersonName(tProfile)
           if (formatted) return formatted
@@ -519,18 +494,14 @@ const resolveClassTeacherName = async (
     console.warn('teacher_classes lookup error:', err)
   }
 
-  // 5. Query `classes` table
+  // 5. Query classes table
   try {
-    const { data: classRows } = await supabase
-      .from('classes')
-      .select('*')
-
+    const { data: classRows } = await supabase.from('classes').select('*')
     if (classRows && classRows.length > 0) {
       const matchedClass = classRows.find((c: any) => {
         const cName = (c.name || c.class_name || c.title || '').toLowerCase().trim()
         return classAliases.some(a => a.toLowerCase() === cName || cName.includes(a.toLowerCase()) || a.toLowerCase().includes(cName))
       })
-
       if (matchedClass) {
         if (matchedClass.class_teacher_name || matchedClass.teacher_name || matchedClass.form_teacher_name) {
           return matchedClass.class_teacher_name || matchedClass.teacher_name || matchedClass.form_teacher_name
@@ -553,20 +524,18 @@ const resolveClassTeacherName = async (
     console.warn('classes lookup error:', err)
   }
 
-  // 6. Query `profiles` table directly for teachers assigned to this class
+  // 6. Query profiles table for assigned teachers
   try {
     const { data: teachers } = await supabase
       .from('profiles')
       .select('*')
       .or('role.eq.teacher,role.eq.staff,role.eq.educator,user_type.eq.teacher')
-
     if (teachers && teachers.length > 0) {
       const matchedTeacher = teachers.find((t: any) => {
         const tClass = (t.class || t.assigned_class || t.class_name || t.assigned_classes || '').toString().toLowerCase().trim()
         if (!tClass) return false
         return classAliases.some(a => a.toLowerCase() === tClass || tClass.includes(a.toLowerCase()) || a.toLowerCase().includes(tClass))
       })
-
       if (matchedTeacher) {
         const formatted = formatPersonName(matchedTeacher)
         if (formatted) return formatted
@@ -576,7 +545,7 @@ const resolveClassTeacherName = async (
     console.warn('profiles teacher lookup error:', err)
   }
 
-  // 7. Resolve ID from report card creator / generator
+  // 7. Fallback to creator profile
   const creatorId = matchedCard?.teacher_id || matchedCard?.generated_by || matchedCard?.created_by || matchedCard?.uploaded_by
   if (creatorId) {
     try {
@@ -594,51 +563,46 @@ const resolveClassTeacherName = async (
     }
   }
 
-  // 8. Resolve ID from scores creator / uploaded_by
-  if (Array.isArray(rawScores) && rawScores.length > 0) {
-    const scoreUserId = rawScores[0]?.teacher_id || rawScores[0]?.uploaded_by || rawScores[0]?.created_by
-    if (scoreUserId) {
-      try {
-        const { data: scoreUser } = await supabase
-          .from('profiles')
-          .select('full_name, display_name, name, first_name, last_name, title')
-          .eq('id', scoreUserId)
-          .maybeSingle()
-        if (scoreUser) {
-          const formatted = formatPersonName(scoreUser)
-          if (formatted) return formatted
-        }
-      } catch (err) {
-        console.warn('score user lookup error:', err)
-      }
-    }
-  }
-
-  // 9. First available teacher profile fallback
-  try {
-    const { data: anyTeacher } = await supabase
-      .from('profiles')
-      .select('full_name, display_name, name, first_name, last_name, title')
-      .eq('role', 'teacher')
-      .limit(1)
-      .maybeSingle()
-    if (anyTeacher) {
-      const formatted = formatPersonName(anyTeacher)
-      if (formatted) return formatted
-    }
-  } catch (err) {}
-
   return 'Class Educator'
 }
 
-// ═══════════════════════════════════════════════════════════════
-// REPORT CARD VIEW COMPONENT
-// ═══════════════════════════════════════════════════════════════
+// ─── 11-TIER LOCAL COMMENT RESOLVER ─────────────────────────────────────────
+const get11TierBand = (avg: number): keyof PerformanceTiers => {
+  if (avg >= 90) return 'outstanding'
+  if (avg >= 85) return 'excellent'
+  if (avg >= 80) return 'veryGood'
+  if (avg >= 75) return 'good'
+  if (avg >= 70) return 'aboveAverage'
+  if (avg >= 65) return 'satisfactory'
+  if (avg >= 60) return 'average'
+  if (avg >= 55) return 'belowAverage'
+  if (avg >= 50) return 'marginal'
+  if (avg >= 45) return 'poor'
+  return 'veryPoor'
+}
+
+const interpolateComment = (
+  template: string,
+  data: { name: string; avg: string; pronoun: string; possessive: string; objective: string }
+): string => {
+  return template
+    .replace(/\{name\}/g, data.name)
+    .replace(/\{avg\}/g, data.avg)
+    .replace(/\{pronoun\}/g, data.pronoun)
+    .replace(/\{possessive\}/g, data.possessive)
+    .replace(/\{objective\}/g, data.objective)
+    .trim()
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// MAIN COMPONENT
+// ═══════════════════════════════════════════════════════════════════════════════
 export default function ReportCardViewPage() {
   const router = useRouter()
   const params = useParams()
   const reportCardId = params.id as string
   const printRef = useRef<HTMLDivElement>(null)
+
   const [loading, setLoading] = useState(true)
   const [reportCard, setReportCard] = useState<ReportCardData | null>(null)
   const [student, setStudent] = useState<StudentProfile | null>(null)
@@ -661,11 +625,25 @@ export default function ReportCardViewPage() {
     contentRef: printRef,
     documentTitle: `Report_${reportCard?.student_name || 'Student'}_${reportCard?.term || ''}_${reportCard?.academic_year || ''}`,
     pageStyle: `
-      @page { size: A4 portrait; margin: 4mm; }
+      @page { 
+        size: A4 portrait; 
+        margin: 4mm; 
+      }
       @media print {
-        * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
-        html, body { height: 100% !important; overflow: hidden !important; background: white !important; margin: 0 !important; padding: 0 !important; }
-        .no-print { display: none !important; }
+        * { 
+          -webkit-print-color-adjust: exact !important; 
+          print-color-adjust: exact !important; 
+        }
+        html, body { 
+          height: 100% !important; 
+          overflow: hidden !important; 
+          background: white !important; 
+          margin: 0 !important; 
+          padding: 0 !important; 
+        }
+        .no-print { 
+          display: none !important; 
+        }
         .print-card { 
           page-break-inside: avoid !important; 
           break-inside: avoid !important; 
@@ -686,6 +664,7 @@ export default function ReportCardViewPage() {
         .eq('key', 'next_term_date')
         .maybeSingle()
       if (sysSetting?.value) return sysSetting.value
+
       if (currentSession) {
         const termCodeLower = (currentTerm || 'first').toLowerCase()
         const nextTermMap: Record<string, string[]> = {
@@ -702,6 +681,7 @@ export default function ReportCardViewPage() {
           .maybeSingle()
         if (nextTermRow?.start_date) return nextTermRow.start_date
       }
+
       const { data: schoolSet } = await supabase
         .from('school_settings')
         .select('next_term_resume, next_term_resumption_date, next_term_start')
@@ -734,73 +714,66 @@ export default function ReportCardViewPage() {
     }
   }, [])
 
-  // ─── UNIQUE RANDOMIZED COMMENT ENGINE ──────────────────────────────────────
-  const generateUniquePrincipalRemark = useCallback(async (
+  // ─── API-CONNECTED 11-TIER COMMENT GENERATOR ──────────────────────────────
+  const generateCommentsForStudent = useCallback(async (
     studentName: string,
     avg: number,
     className?: string,
-    term?: string,
-    academicYear?: string
-  ): Promise<string> => {
+    gender?: string,
+    bestSub?: SubjectScore | null,
+    weakSub?: SubjectScore | null
+  ): Promise<{ teacherComment: string; principalComment: string }> => {
     const firstName = getFirstName(studentName)
-    const category = getClassCategory(className)
-    const usedComments = new Set<string>()
+    const isFemale = gender?.toLowerCase() === 'female' || gender?.toLowerCase() === 'f'
+    const pronoun = isFemale ? 'She' : 'He'
+    const possessive = isFemale ? 'Her' : 'His'
+    const objective = isFemale ? 'her' : 'him'
+    const fmtAvg = avg.toFixed(1)
+
+    // 1. Try calling the dedicated evaluation API route
     try {
-      if (className) {
-        let query = supabase
-          .from('report_cards')
-          .select('id, principal_comment, principal_comments')
-          .eq('class', className)
-        if (term) query = query.eq('term', term)
-        const session = academicYear
-        if (session && session !== 'N/A') {
-          query = query.or(`session_year.eq.${session},academic_year.eq.${session}`)
-        }
-        const { data: peers } = await query
-        if (peers && Array.isArray(peers)) {
-          peers.forEach((p: any) => {
-            if (p.id !== reportCardId) {
-              const c1 = (p.principal_comment || '').trim().toLowerCase()
-              const c2 = (p.principal_comments || '').trim().toLowerCase()
-              if (c1) usedComments.add(c1)
-              if (c2) usedComments.add(c2)
-            }
-          })
+      const res = await fetch('/api/generate-comments', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          studentName: firstName,
+          averageScore: avg,
+          className: className || 'Primary',
+          gender,
+          bestSubject: bestSub?.subject_display || bestSub?.subject,
+          bestScore: bestSub?.total,
+          weakestSubject: weakSub?.subject_display || weakSub?.subject,
+          weakestScore: weakSub?.total,
+        }),
+      })
+
+      if (res.ok) {
+        const data = await res.json()
+        if (data.teacherComment && data.principalComment) {
+          return {
+            teacherComment: data.teacherComment,
+            principalComment: data.principalComment,
+          }
         }
       }
     } catch (err) {
-      console.warn('Could not query peer comments for collision check:', err)
+      console.warn('API generate-comments route unreachable, using local 11-tier fallback:', err)
     }
 
-    let candidatePool: string[] = []
-    if (category === 'early_years') {
-      candidatePool = [...EARLY_YEARS_PRINCIPAL_BANK]
-    } else if (category === 'secondary') {
-      const tier = avg >= 80 ? 'distinction' : avg >= 70 ? 'very_good' : avg >= 60 ? 'good' : avg >= 50 ? 'pass' : 'remedial'
-      candidatePool = [...SECONDARY_PRINCIPAL_BANK[tier]]
-    } else {
-      const tier = avg >= 80 ? 'distinction' : avg >= 70 ? 'very_good' : avg >= 60 ? 'good' : avg >= 50 ? 'pass' : 'remedial'
-      candidatePool = [...(PRIMARY_PRINCIPAL_BANK[tier] || PRIMARY_PRINCIPAL_BANK.good)]
-    }
+    // 2. Strict 11-Tier Local Fallback
+    const tier = get11TierBand(avg)
+    const tPool = TEACHER_COMMENT_BANK[tier] || TEACHER_COMMENT_BANK.good
+    const pPool = PRINCIPAL_COMMENT_BANK[tier] || PRINCIPAL_COMMENT_BANK.good
 
-    const shuffled = [...candidatePool].sort(() => Math.random() - 0.5)
-    for (const rawTemplate of shuffled) {
-      const personalized = rawTemplate.replace(/\{name\}/g, firstName).trim()
-      if (!usedComments.has(personalized.toLowerCase())) {
-        return personalized
-      }
-    }
+    const tRaw = tPool[Math.floor(Math.random() * tPool.length)]
+    const pRaw = pPool[Math.floor(Math.random() * pPool.length)]
 
-    const baseTemplate = shuffled[0].replace(/\{name\}/g, firstName).trim()
-    const shuffledClosers = [...UNIQUE_CLOSERS].sort(() => Math.random() - 0.5)
-    for (const closer of shuffledClosers) {
-      const modified = `${baseTemplate} ${closer}`
-      if (!usedComments.has(modified.toLowerCase())) {
-        return modified
-      }
+    const interpData = { name: firstName, avg: fmtAvg, pronoun, possessive, objective }
+    return {
+      teacherComment: interpolateComment(tRaw, interpData),
+      principalComment: interpolateComment(pRaw, interpData),
     }
-    return `${baseTemplate} We look forward to greater success next term.`
-  }, [reportCardId])
+  }, [])
 
   const persistCommentsToDb = useCallback(async (
     pComment?: string,
@@ -817,6 +790,7 @@ export default function ReportCardViewPage() {
       updatePayload.teacher_comments = tComment
     }
     if (Object.keys(updatePayload).length === 0) return
+
     try {
       const { error } = await supabase
         .from('report_cards')
@@ -836,33 +810,37 @@ export default function ReportCardViewPage() {
     }
   }, [reportCardId])
 
-  const handleRegeneratePrincipal = useCallback(async () => {
+  const handleRegenerateBothComments = useCallback(async () => {
     const studentName = reportCard?.student_name || student?.display_name || student?.full_name || 'Student'
     const targetClass = reportCard?.class || student?.class || 'Primary'
-    const targetTerm = reportCard?.term || 'First'
-    const session = reportCard?.session_year || reportCard?.academic_year || 'N/A'
+    const bestSub = subjects.length > 0 ? subjects.reduce((a, b) => a.total > b.total ? a : b) : null
+    const weakSub = subjects.length > 0 ? subjects.reduce((a, b) => a.total < b.total ? a : b) : null
+
     setGeneratingComments(true)
     try {
-      const uniqueRemark = await generateUniquePrincipalRemark(
+      const comments = await generateCommentsForStudent(
         studentName,
         averageScore,
         targetClass,
-        targetTerm,
-        session
+        student?.gender,
+        bestSub,
+        weakSub
       )
-      await persistCommentsToDb(uniqueRemark, undefined)
-      setPrincipalComment(uniqueRemark)
-      setTempPrincipalComment(uniqueRemark)
-      toast.success('Generated unique official remark!', {
-        description: `Customized for ${getFirstName(studentName)} in ${targetClass} without repetition.`
+      await persistCommentsToDb(comments.principalComment, comments.teacherComment)
+      setTeacherComment(comments.teacherComment)
+      setTempTeacherComment(comments.teacherComment)
+      setPrincipalComment(comments.principalComment)
+      setTempPrincipalComment(comments.principalComment)
+      toast.success('Appraisal remarks evaluated and updated successfully!', {
+        description: `Aligned with exact ${averageScore.toFixed(1)}% continuous assessment average.`
       })
     } catch (err) {
-      console.error('Error generating unique comment:', err)
-      toast.error('Failed to generate remark. Please try again.')
+      console.error('Error generating appraisal remarks:', err)
+      toast.error('Failed to generate remarks. Please try again.')
     } finally {
       setGeneratingComments(false)
     }
-  }, [reportCard, student, averageScore, generateUniquePrincipalRemark, persistCommentsToDb])
+  }, [reportCard, student, subjects, averageScore, generateCommentsForStudent, persistCommentsToDb])
 
   // ─── LOAD REPORT CARD DATA ───────────────────────────────────────────────
   const loadReportCard = useCallback(async () => {
@@ -878,11 +856,13 @@ export default function ReportCardViewPage() {
         .select('*')
         .eq('id', reportCardId)
         .maybeSingle()
+
       if (rcError || !rc) {
         toast.error('Report card not found')
         setLoading(false)
         return
       }
+
       setReportCard(rc)
       const existingTeacher = rc.teacher_comment || rc.teacher_comments || ''
       const existingPrincipal = rc.principal_comment || rc.principal_comments || ''
@@ -923,11 +903,12 @@ export default function ReportCardViewPage() {
         scoresData = rc.subjects || (rc as any).subjects_data || []
       }
 
-      // ─── Fetch Class Teacher with robust resolution engine ───────────────
+      // Resolve Class Teacher Name
       const targetClass = rc.class || currentStudent?.class || ''
       const teacherName = await resolveClassTeacherName(targetClass, rc, currentStudent, scoresData)
       setClassTeacher(teacherName)
 
+      // Normalize & Sort Scores
       const rawScores: SubjectScore[] = scoresData.map((s: any) => {
         const ca = Number(s.ca_score ?? s.ca ?? 0)
         const exam = Number(s.exam_score ?? s.exam ?? 0)
@@ -952,18 +933,30 @@ export default function ReportCardViewPage() {
       setAverageScore(avg)
       setOverallRemark(getRemark(avg))
 
-      if (!existingPrincipal.trim()) {
+      // Auto-generate missing comments if empty
+      if (!existingPrincipal.trim() || !existingTeacher.trim()) {
         const studentName = rc.student_name || currentStudent?.display_name || currentStudent?.full_name || 'Student'
-        const tClass = rc.class || currentStudent?.class || 'Primary'
-        const tTerm = rc.term || 'First'
-        const session = rc.session_year || rc.academic_year || 'N/A'
-        generateUniquePrincipalRemark(studentName, avg, tClass, tTerm, session)
-          .then((autoRemark) => {
-            setPrincipalComment(autoRemark)
-            setTempPrincipalComment(autoRemark)
-            persistCommentsToDb(autoRemark, undefined)
-          })
-          .catch((e) => console.warn('Silent auto-remark generation error:', e))
+        const bestSub = sortedSubjects.length > 0 ? sortedSubjects.reduce((a, b) => a.total > b.total ? a : b) : null
+        const weakSub = sortedSubjects.length > 0 ? sortedSubjects.reduce((a, b) => a.total < b.total ? a : b) : null
+
+        generateCommentsForStudent(
+          studentName,
+          avg,
+          targetClass,
+          currentStudent?.gender,
+          bestSub,
+          weakSub
+        ).then((generated) => {
+          const finalT = existingTeacher.trim() ? existingTeacher : generated.teacherComment
+          const finalP = existingPrincipal.trim() ? existingPrincipal : generated.principalComment
+
+          setTeacherComment(finalT)
+          setTempTeacherComment(finalT)
+          setPrincipalComment(finalP)
+          setTempPrincipalComment(finalP)
+
+          persistCommentsToDb(finalP, finalT)
+        }).catch((e) => console.warn('Silent auto-remark evaluation error:', e))
       }
     } catch (error) {
       console.error('Error loading report card:', error)
@@ -971,7 +964,7 @@ export default function ReportCardViewPage() {
     } finally {
       setLoading(false)
     }
-  }, [reportCardId, fetchResumptionDate, generateUniquePrincipalRemark, persistCommentsToDb])
+  }, [reportCardId, fetchResumptionDate, generateCommentsForStudent, persistCommentsToDb])
 
   useEffect(() => {
     loadSchoolSettings()
@@ -1062,7 +1055,7 @@ export default function ReportCardViewPage() {
         <div className="flex items-center justify-between gap-2 flex-wrap">
           <div>
             <h1 className="text-base sm:text-lg font-bold text-gray-800 flex items-center gap-1.5">
-              <span>Student Terminal Report</span>
+              <span>Continuous Assessment Terminal Report</span>
             </h1>
             <p className="text-xs text-gray-500 mt-0.5">
               {fullName} &bull; {termLabel} Term &bull; {academicYear} &bull; {reportCard.class || student?.class || 'Class'}
@@ -1076,13 +1069,13 @@ export default function ReportCardViewPage() {
             <Button
               variant="outline"
               size="sm"
-              onClick={handleRegeneratePrincipal}
+              onClick={handleRegenerateBothComments}
               disabled={generatingComments}
               className="h-8 text-xs gap-1.5 text-blue-700 border-blue-200 hover:bg-blue-50"
-              title="Generate a guaranteed unique comment for this student's class without repetition"
+              title="Generate 11-tier evaluated comments based on exact average score"
             >
               {generatingComments ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Wand2 className="h-3.5 w-3.5" />}
-              <span>Randomize Unique Remark</span>
+              <span>Auto-Evaluate Remarks ({fmtAvg}%)</span>
             </Button>
             {subjects.length > 0 && (
               <>
@@ -1101,7 +1094,7 @@ export default function ReportCardViewPage() {
       </div>
 
       {/* ═══════════════════════════════════════════════════════════════ */}
-      {/*  RESTRUCTURED REPORT CARD SHEET (STANDARDIZED SINGLE PAGE)     */}
+      {/*  STANDARDIZED CONTINUOUS ASSESSMENT REPORT CARD (SINGLE PAGE) */}
       {/* ═══════════════════════════════════════════════════════════════ */}
       {subjects.length > 0 && (
         <div ref={printRef} className="print-card font-sans">
@@ -1125,6 +1118,7 @@ export default function ReportCardViewPage() {
                 <School className="w-[300px] h-[300px] text-blue-900" style={{ opacity: 0.04 }} />
               )}
             </div>
+
             <div className="relative p-4 sm:p-5 print:p-3 space-y-2.5" style={{ zIndex: 2 }}>
               
               {/* 1. INSTITUTION HEADER */}
@@ -1240,7 +1234,7 @@ export default function ReportCardViewPage() {
                   <table className="w-full text-[10px] print:text-[9.5px]">
                     <thead>
                       <tr className="bg-blue-900 text-white font-extrabold uppercase text-[8.5px] tracking-wider text-center">
-                        <th className="px-2 py-1.5 text-left w-auto">Subject</th>
+                        <th className="px-2 py-1.5 text-left w-auto">Academic Subject</th>
                         <th className="px-1 py-1.5 w-10">CA (40)</th>
                         <th className="px-1 py-1.5 w-12">Exam (60)</th>
                         <th className="px-1 py-1.5 w-12">Total</th>
@@ -1294,7 +1288,7 @@ export default function ReportCardViewPage() {
                     </tfoot>
                   </table>
                   
-                  {/* Highest / Lowest Subject Indicator Ribbon */}
+                  {/* Strongest / Focus Area Ribbon */}
                   {(bestSubject || worstSubject) && (
                     <div className="bg-slate-50 border-t border-blue-100 p-1.5 grid grid-cols-2 text-[8.5px]">
                       {bestSubject && (
@@ -1383,6 +1377,7 @@ export default function ReportCardViewPage() {
                       </div>
                     </div>
                   </div>
+
                 </div>
               </div>
 
@@ -1444,13 +1439,13 @@ export default function ReportCardViewPage() {
                         {!editingPrincipal ? (
                           <>
                             <button
-                              onClick={handleRegeneratePrincipal}
+                              onClick={handleRegenerateBothComments}
                               disabled={generatingComments}
                               className="p-1 text-blue-700 hover:text-blue-900 hover:bg-blue-100 rounded text-[9px] flex items-center gap-0.5 font-semibold"
-                              title="Generate a unique remark for this pupil without repetition"
+                              title="Re-evaluate both teacher and principal remarks based on performance band"
                             >
                               {generatingComments ? <Loader2 className="h-2.5 w-2.5 animate-spin" /> : <RotateCcw className="h-2.5 w-2.5" />}
-                              Randomize Unique
+                              Re-evaluate
                             </button>
                             <button
                               onClick={() => { setTempPrincipalComment(principalComment); setEditingPrincipal(true); }}
@@ -1485,6 +1480,7 @@ export default function ReportCardViewPage() {
                     <span className="text-slate-400">Stamp &amp; Signature: _______________</span>
                   </div>
                 </div>
+
               </div>
 
               {/* 6. AUTHENTICATION FOOTER STRIP */}
@@ -1493,6 +1489,7 @@ export default function ReportCardViewPage() {
                 <span className="font-semibold text-blue-900">&bull; Result Valid with Official School Stamp &bull;</span>
                 <span>Generated: {new Date().toLocaleDateString('en-GB')}</span>
               </div>
+
             </div>
           </div>
         </div>

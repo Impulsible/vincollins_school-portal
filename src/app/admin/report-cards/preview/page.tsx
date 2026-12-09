@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-unused-vars */
 /* eslint-disable @next/next/no-img-element */
 /* eslint-disable react-hooks/set-state-in-effect */
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -29,7 +28,6 @@ import {
   MapPin,
   CalendarDays,
   Star,
-  Download,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -115,7 +113,52 @@ const DEFAULT_SCHOOL: SchoolSettings = {
   motto: "Geared Towards Excellence",
 };
 
-// ─── UTILITY FUNCTIONS ───────────────────────────────────────────────────────
+// ─── TIERED REMARK ENGINES BASED ON EXACT AVERAGE SCORE ─────────────────────
+export const getHeadTeacherComment = (average: number, studentName?: string): string => {
+  const name = studentName ? studentName.split(" ")[0] : "The student";
+  const roundedAvg = Math.round(average);
+
+  if (roundedAvg >= 90) {
+    return `An exceptional academic achievement by ${name}! Demonstrates exemplary intellectual diligence, discipline, and scholarly brilliance. Keep setting the pace!`;
+  }
+  if (roundedAvg >= 80) {
+    return `An outstanding performance! ${name} has exhibited remarkable focus, consistent hard work, and commendable mastery across subjects. Highly commended.`;
+  }
+  if (roundedAvg >= 70) {
+    return `A very good and commendable term result. ${name} displays solid intellectual competence and dedication. With sustained focus, greater milestones will be achieved.`;
+  }
+  if (roundedAvg >= 60) {
+    return `A good academic outing with promising potential. ${name} is encouraged to participate more actively and dedicate extra revision time to core subjects next term.`;
+  }
+  if (roundedAvg >= 50) {
+    return `Satisfactory performance, but there is substantial capacity for growth. ${name} must cultivate disciplined study habits and concentrate more attentively in class.`;
+  }
+  if (roundedAvg >= 45) {
+    return `An average outcome that requires close academic supervision. ${name} needs consistent guidance and deliberate reinforcement at home to strengthen foundational concepts.`;
+  }
+  return `Academic performance falls below the expected grade standard. Urgent remedial attention, regular home study, and personal commitment are essential for improvement next term.`;
+};
+
+export const getClassTeacherComment = (average: number, studentName?: string): string => {
+  const name = studentName ? studentName.split(" ")[0] : "The pupil";
+  const roundedAvg = Math.round(average);
+
+  if (roundedAvg >= 80) {
+    return `${name} is an exceptionally diligent, well-behaved, and proactive learner who regularly takes initiative and excels in class activities.`;
+  }
+  if (roundedAvg >= 70) {
+    return `${name} is attentive, obedient, and puts commendable effort into classwork and assignments. Ready for greater challenges ahead.`;
+  }
+  if (roundedAvg >= 60) {
+    return `${name} shows steady progress and cooperates well with classmates. Needs to concentrate further on difficult subject topics.`;
+  }
+  if (roundedAvg >= 50) {
+    return `${name} is pleasant and polite, but needs to be more consistent with homework submission and active classroom participation.`;
+  }
+  return `${name} easily gets distracted during lectures. More disciplined concentration and regular revision are urgently required.`;
+};
+
+// ─── UTILITY HELPERS ────────────────────────────────────────────────────────
 const normalizeSubjectName = (name: string): string => {
   const map: Record<string, string> = {
     English: "English", Eng: "English",
@@ -281,14 +324,14 @@ const generateClassAliases = (className?: string): string[] => {
   return Array.from(set);
 };
 
-// ─── MULTI-STRATEGY TEACHER RESOLVER ─────────────────────────────────────────
+// ─── DYNAMIC MULTI-STRATEGY CLASS TEACHER RESOLVER ───────────────────────────
 const resolveClassTeacherName = async (
   studentId: string,
   className?: string,
   existingCard?: any,
   rawScores?: any[]
 ): Promise<string> => {
-  // Strategy 1: Check report card record directly
+  // Strategy 1: Check existing report card
   if (existingCard) {
     const directTeacher =
       existingCard.class_teacher_name ||
@@ -299,7 +342,7 @@ const resolveClassTeacherName = async (
     }
   }
 
-  // Strategy 2: Check raw scores for teacher metadata
+  // Strategy 2: Check raw scores uploaded
   if (rawScores && rawScores.length > 0) {
     for (const sc of rawScores) {
       const scTeacher = sc.teacher_name || sc.teacher || sc.class_teacher;
@@ -367,7 +410,7 @@ const resolveClassTeacherName = async (
       console.warn("classes lookup error:", e);
     }
 
-    // Strategy 5: Query profiles directly where role is teacher and assigned_class matches
+    // Strategy 5: Query profiles directly where role = teacher
     try {
       const { data: teacherProfiles } = await supabase
         .from("profiles")
@@ -505,7 +548,7 @@ function StarRating({ rating, max = 5 }: { rating: number; max?: number }) {
 }
 
 // ═══════════════════════════════════════════════════════════════
-// ADMIN REPORT PREVIEW COMPONENT
+// ADMIN REPORT CARD PREVIEW CONTENT
 // ═══════════════════════════════════════════════════════════════
 function AdminReportPreviewContent() {
   const router = useRouter();
@@ -534,10 +577,10 @@ function AdminReportPreviewContent() {
   const [tempPrincipalComment, setTempPrincipalComment] = useState("");
   const [generatingComments, setGeneratingComments] = useState(false);
 
-  // ─── React To Print Handler ───────────────────────────────────────────────
+  // ─── Single-Page A4 Printing Engine ──────────────────────────────────────
   const handlePrint = useReactToPrint({
     contentRef: printRef,
-    documentTitle: `Report_${student?.display_name || "Student"}_${paramTerm}_${paramYear}`,
+    documentTitle: `Terminal_Report_${student?.display_name || "Student"}_${paramTerm}_${paramYear}`,
     pageStyle: `
       @page {
         size: A4 portrait;
@@ -633,35 +676,49 @@ function AdminReportPreviewContent() {
     }
   }, []);
 
-  // ─── Generate & Auto-Save Principal Comment ───────────────────────────────
+  // ─── Generate & Save Principal Remark Following Exact Average ─────────────
   const generateAndSavePrincipalComment = useCallback(
     async (std: any, subjs: SubjectScore[], avg: number) => {
       if (!std || subjs.length === 0 || !studentId) return;
       setGeneratingComments(true);
-      try {
-        const subjectsForApi = subjs.map((s) => ({ name: s.subject, score: s.total }));
-        const response = await fetch("/api/generate-comments", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            studentName: (std.display_name || std.full_name || "Student").split(" ")[0],
-            averageScore: Math.round(avg),
-            subjects: subjectsForApi,
-            className: std.class,
-            gender: std.gender || "male",
-          }),
-        });
+      const studentName = std.display_name || std.full_name || "Student";
 
-        if (!response.ok) throw new Error("Generation failed");
-        const data = await response.json();
-        const generatedRemark = data.principal_comment || data.comment;
+      try {
+        let finalComment = "";
+
+        try {
+          const subjectsForApi = subjs.map((s) => ({ name: s.subject, score: s.total }));
+          const response = await fetch("/api/generate-comments", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              studentName: studentName.split(" ")[0],
+              averageScore: Math.round(avg),
+              subjects: subjectsForApi,
+              className: std.class,
+              gender: std.gender || "male",
+            }),
+          });
+
+          if (response.ok) {
+            const data = await response.json();
+            finalComment = data.principal_comment || data.comment || "";
+          }
+        } catch {
+          // Graceful fallback to local tiered engine if endpoint is offline
+        }
+
+        // Strictly guarantee that remark correlates with the exact average score
+        if (!finalComment || finalComment.trim() === "") {
+          finalComment = getHeadTeacherComment(avg, studentName);
+        }
 
         const { error: saveError } = await supabase.from("report_cards").upsert(
           {
             student_id: std.id,
             term: paramTerm,
             session_year: paramYear,
-            principal_comment: generatedRemark,
+            principal_comment: finalComment,
             class: std.class,
             average: Math.round(avg),
             status: "generated",
@@ -669,11 +726,9 @@ function AdminReportPreviewContent() {
           { onConflict: "student_id,term,session_year" }
         );
 
-        if (saveError) {
-          console.error("Failed to auto-save principal comment:", saveError);
-        } else {
-          setPrincipalComment(generatedRemark);
-          setTempPrincipalComment(generatedRemark);
+        if (!saveError) {
+          setPrincipalComment(finalComment);
+          setTempPrincipalComment(finalComment);
         }
       } catch (err) {
         console.error("Error in generating comment:", err);
@@ -723,7 +778,7 @@ function AdminReportPreviewContent() {
         .eq("session_year", paramYear)
         .maybeSingle();
 
-      // Resolve Teacher using Multi-Strategy Resolver
+      // Resolve Real Teacher Name using Multi-Strategy Engine
       const resolvedTeacher = await resolveClassTeacherName(studentId, sd.class, existingCard, scores || []);
       setClassTeacher(resolvedTeacher);
 
@@ -756,15 +811,20 @@ function AdminReportPreviewContent() {
       setAverageScore(avg);
       setOverallRemark(getRemark(avg));
 
+      // Handle Teacher and Principal Comments
+      const studentFullName = sd.display_name || sd.full_name || "Student";
+      const fallbackTeacher = getClassTeacherComment(avg, studentFullName);
+
       if (existingCard) {
-        setTeacherComment(existingCard.teacher_comment || "");
-        if (existingCard.principal_comment) {
+        setTeacherComment(existingCard.teacher_comment || fallbackTeacher);
+        if (existingCard.principal_comment && existingCard.principal_comment.trim() !== "") {
           setPrincipalComment(existingCard.principal_comment);
           setTempPrincipalComment(existingCard.principal_comment);
         } else {
           await generateAndSavePrincipalComment(sd, sortedSubjects, avg);
         }
       } else {
+        setTeacherComment(fallbackTeacher);
         await generateAndSavePrincipalComment(sd, sortedSubjects, avg);
       }
     } catch (e) {
@@ -787,7 +847,7 @@ function AdminReportPreviewContent() {
   const handleRegeneratePrincipal = useCallback(async () => {
     if (!student || subjects.length === 0) return;
     await generateAndSavePrincipalComment(student, subjects, averageScore);
-    toast.success("Principal comment generated and saved!");
+    toast.success("Principal comment generated to match term average!");
   }, [student, subjects, averageScore, generateAndSavePrincipalComment]);
 
   // ─── Manual Save Remarks ───────────────────────────────────────────────────
@@ -851,7 +911,7 @@ function AdminReportPreviewContent() {
       <div className="flex items-center justify-center min-h-[60vh] p-4">
         <div className="flex flex-col items-center gap-3">
           <Loader2 className="h-8 w-8 animate-spin text-blue-600" />
-          <p className="text-sm text-gray-500 font-medium">Loading report card preview…</p>
+          <p className="text-sm text-gray-500 font-medium">Loading live report card…</p>
         </div>
       </div>
     );
@@ -891,10 +951,8 @@ function AdminReportPreviewContent() {
   };
 
   const nextTermFormatted = getResumeDateString();
-
-  const fallbackPrincipalRemark = averageScore >= 50 
-    ? "Promising academic performance. Consistent effort will yield even greater results next term." 
-    : "Requires concentrated effort and remedial guidance in core foundational areas.";
+  const guaranteedPrincipalRemark = principalComment || getHeadTeacherComment(averageScore, fullName);
+  const guaranteedTeacherRemark = teacherComment || getClassTeacherComment(averageScore, fullName);
 
   return (
     <div className="w-full max-w-5xl mx-auto px-2 sm:px-4 md:px-6 py-3 sm:py-4 pb-20 print:p-0 print:max-w-none bg-slate-100 print:bg-white min-h-screen">
@@ -928,7 +986,7 @@ function AdminReportPreviewContent() {
           <div className="bg-blue-50 border border-blue-200 rounded-lg p-2.5 flex items-center gap-2.5">
             <ClipboardCheck className="h-4 w-4 text-blue-700 shrink-0" />
             <div className="flex-1 min-w-0 text-xs text-blue-900">
-              <span className="font-bold">Class Teacher:</span> {classTeacher} &bull; <span className="text-blue-700">Class: {student?.class || "N/A"}</span>
+              <span className="font-bold">Assigned Class Teacher:</span> {classTeacher} &bull; <span className="text-blue-700">Class: {student?.class || "N/A"}</span>
             </div>
           </div>
         )}
@@ -948,7 +1006,7 @@ function AdminReportPreviewContent() {
       )}
 
       {/* ═══════════════════════════════════════════════════════════════ */}
-      {/*  STANDARDIZED REPORT CARD CERTIFICATE (SINGLE PAGE A4 FORMAT)   */}
+      {/*  STANDARDIZED REPORT CARD CERTIFICATE (SINGLE PAGE A4 COMPLIANT)*/}
       {/* ═══════════════════════════════════════════════════════════════ */}
       {subjects.length > 0 && (
         <div ref={printRef} className="print-card font-sans">
@@ -1088,7 +1146,7 @@ function AdminReportPreviewContent() {
               {/* 4. MAIN BODY: ACADEMIC SCORES & BEHAVIORAL DOMAINS */}
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-2.5 print:grid-cols-12 items-stretch">
                 
-                {/* ─── LEFT: ACADEMIC SUBJECT PERFORMANCE (7 COLS) ─── */}
+                {/* ─── LEFT: ACADEMIC SUBJECT PERFORMANCE (NO GRADE COLUMN) ─── */}
                 <div className="lg:col-span-7 print:col-span-7 border-2 border-blue-900 rounded-md overflow-hidden bg-white flex flex-col justify-between shadow-2xs">
                   <table className="w-full text-[10px] print:text-[9.5px]">
                     <thead>
@@ -1239,7 +1297,7 @@ function AdminReportPreviewContent() {
                 </div>
               </div>
 
-              {/* 5. OFFICIAL REMARKS & ENDORSEMENTS (DUAL COLUMNS) */}
+              {/* 5. OFFICIAL REMARKS & ENDORSEMENTS (TIERED TO AVERAGE SCORE) */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 print:grid-cols-2 pt-0.5">
                 
                 {/* Class Teacher Endorsement */}
@@ -1254,7 +1312,7 @@ function AdminReportPreviewContent() {
                         {!editingTeacher ? (
                           <button
                             onClick={() => {
-                              setTempTeacherComment(teacherComment);
+                              setTempTeacherComment(teacherComment || guaranteedTeacherRemark);
                               setEditingTeacher(true);
                             }}
                             className="p-1 text-purple-700 hover:text-purple-900 hover:bg-purple-100 rounded text-[9px] flex items-center gap-0.5 font-semibold"
@@ -1279,7 +1337,7 @@ function AdminReportPreviewContent() {
                       />
                     ) : (
                       <p className="text-[9.5px] print:text-[9px] italic text-slate-800 leading-snug mt-1.5">
-                        &ldquo;{teacherComment || "Satisfactory academic and social conduct during the session."}&rdquo;
+                        &ldquo;{guaranteedTeacherRemark}&rdquo;
                       </p>
                     )}
                   </div>
@@ -1290,7 +1348,7 @@ function AdminReportPreviewContent() {
                   </div>
                 </div>
 
-                {/* Head Teacher / Principal Endorsement */}
+                {/* Head Teacher / Principal Endorsement (Strictly matches average) */}
                 <div className="border border-blue-200 rounded-md bg-blue-50/20 p-2 flex flex-col justify-between min-h-[90px] shadow-2xs">
                   <div>
                     <div className="flex items-center justify-between pb-1 border-b border-blue-100">
@@ -1311,7 +1369,7 @@ function AdminReportPreviewContent() {
                             </button>
                             <button
                               onClick={() => {
-                                setTempPrincipalComment(principalComment);
+                                setTempPrincipalComment(principalComment || guaranteedPrincipalRemark);
                                 setEditingPrincipal(true);
                               }}
                               className="p-1 text-blue-700 hover:text-blue-900 hover:bg-blue-100 rounded text-[9px] flex items-center gap-0.5 font-semibold"
@@ -1337,7 +1395,7 @@ function AdminReportPreviewContent() {
                       />
                     ) : (
                       <p className="text-[9.5px] print:text-[9px] italic text-slate-800 leading-snug mt-1.5">
-                        &ldquo;{principalComment || fallbackPrincipalRemark}&rdquo;
+                        &ldquo;{guaranteedPrincipalRemark}&rdquo;
                       </p>
                     )}
                   </div>
