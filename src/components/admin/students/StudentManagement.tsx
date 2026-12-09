@@ -133,6 +133,13 @@ const getClassCode = (className?: string) => {
 const buildFullName = (f: StudentFormData) =>
   [f.first_name, f.middle_name, f.last_name].filter(Boolean).join(' ')
 
+/** Alphabetical sort comparator — case-insensitive, locale-aware, numeric-aware */
+const compareByName = (a: { full_name?: string }, b: { full_name?: string }) =>
+  (a.full_name || '').localeCompare(b.full_name || '', undefined, {
+    sensitivity: 'base',
+    numeric: true,
+  })
+
 /**
  * Upload a photo to Supabase Storage.
  * @param file File to upload
@@ -487,26 +494,43 @@ export function StudentManagement() {
     try {
       setLoading(true)
       setError(null)
-      let query = supabase.from('profiles').select('*').eq('role', 'pupil').order('display_name')
+      let query = supabase.from('profiles').select('*').eq('role', 'pupil')
       if ((user?.role === 'teacher' || user?.role === 'staff') && user?.class) {
         query = query.eq('class', user.class)
       }
       const { data, error } = await query
       if (error) throw error
-      setStudents(
-        (data ?? []).map((p: any): Student => ({
-          id: p.id, vin_id: p.vin_id || '', full_name: p.full_name || p.display_name || 'Unknown',
-          display_name: p.display_name || p.full_name || 'Unknown', email: p.email || '',
-          role: 'student', class: p.class || '', class_arm: p.class_arm || '',
-          phone: p.phone || '', address: p.address || '', is_active: p.is_active ?? true,
-          created_at: p.created_at || new Date().toISOString(),
-          admission_number: p.admission_number || '', admission_year: p.admission_year || '',
-          guardian_name: p.guardian_name || '', guardian_phone: p.guardian_phone || '',
-          guardian_email: p.guardian_email || '', date_of_birth: p.date_of_birth || '',
-          gender: p.gender || '', photo_url: p.photo_url || '',
-          first_name: p.first_name || '', last_name: p.last_name || '', middle_name: p.middle_name || '',
-        }))
-      )
+
+      const mapped: Student[] = (data ?? []).map((p: any): Student => ({
+        id: p.id,
+        vin_id: p.vin_id || '',
+        full_name: p.full_name || p.display_name || 'Unknown',
+        display_name: p.display_name || p.full_name || 'Unknown',
+        email: p.email || '',
+        role: 'student',
+        class: p.class || '',
+        class_arm: p.class_arm || '',
+        phone: p.phone || '',
+        address: p.address || '',
+        is_active: p.is_active ?? true,
+        created_at: p.created_at || new Date().toISOString(),
+        admission_number: p.admission_number || '',
+        admission_year: p.admission_year || '',
+        guardian_name: p.guardian_name || '',
+        guardian_phone: p.guardian_phone || '',
+        guardian_email: p.guardian_email || '',
+        date_of_birth: p.date_of_birth || '',
+        gender: p.gender || '',
+        photo_url: p.photo_url || '',
+        first_name: p.first_name || '',
+        last_name: p.last_name || '',
+        middle_name: p.middle_name || '',
+      }))
+
+      // ✅ Sort alphabetically by full name (case-insensitive, locale-aware)
+      mapped.sort(compareByName)
+
+      setStudents(mapped)
     } catch (e: any) {
       setError(e.message || 'Failed to load pupils')
       toast.error(e.message || 'Failed to load pupils')
@@ -518,16 +542,23 @@ export function StudentManagement() {
   useEffect(() => { fetchStudents() }, [fetchStudents])
 
   // ── Derived ────────────────────────────────────────────────────────────────
-  const filtered = useMemo(() => students.filter((s) => {
-    const q = search.toLowerCase()
-    const matchSearch = !q || s.full_name?.toLowerCase().includes(q) ||
-      s.vin_id?.toLowerCase().includes(q) || s.email?.toLowerCase().includes(q) ||
-      s.admission_number?.toLowerCase().includes(q)
-    const matchClass = classFilter === 'all' || s.class === classFilter
-    const matchStatus = statusFilter === 'all' ||
-      (statusFilter === 'active' && s.is_active) || (statusFilter === 'inactive' && !s.is_active)
-    return matchSearch && matchClass && matchStatus
-  }), [students, search, classFilter, statusFilter])
+  const filtered = useMemo(() =>
+    students
+      .filter((s) => {
+        const q = search.toLowerCase()
+        const matchSearch = !q || s.full_name?.toLowerCase().includes(q) ||
+          s.vin_id?.toLowerCase().includes(q) || s.email?.toLowerCase().includes(q) ||
+          s.admission_number?.toLowerCase().includes(q)
+        const matchClass = classFilter === 'all' || s.class === classFilter
+        const matchStatus = statusFilter === 'all' ||
+          (statusFilter === 'active' && s.is_active) ||
+          (statusFilter === 'inactive' && !s.is_active)
+        return matchSearch && matchClass && matchStatus
+      })
+      // ✅ Always render in alphabetical order, even after filtering
+      .sort(compareByName),
+    [students, search, classFilter, statusFilter]
+  )
 
   const stats = useMemo(() => ({
     total: students.length,

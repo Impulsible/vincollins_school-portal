@@ -4,8 +4,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 "use client";
 
-import React, { Suspense } from "react";
-import { useState, useEffect, useCallback, useRef } from "react";
+import React, { Suspense, useState, useEffect, useCallback, useRef } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { supabase } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -29,12 +28,12 @@ import {
   ClipboardCheck,
   MapPin,
   CalendarDays,
-  Award,
   Star,
+  Download,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-// ─── PRIMARY SUBJECTS & CONFIGURATION ──────────────────────────────────────
+// ─── AFFECTIVE DOMAINS & PSYCHOMOTOR SKILLS ──────────────────────────────────
 const AFFECTIVE_DOMAIN = [
   { id: "honesty", name: "Honesty" },
   { id: "neatness", name: "Neatness" },
@@ -95,7 +94,6 @@ interface SubjectScore {
   ca: number;
   exam: number;
   total: number;
-  grade?: string;
   remark: string;
 }
 
@@ -117,7 +115,7 @@ const DEFAULT_SCHOOL: SchoolSettings = {
   motto: "Geared Towards Excellence",
 };
 
-// ─── GLOBAL UTILITY HELPER FUNCTIONS ───────────────────────────────────────
+// ─── UTILITY FUNCTIONS ───────────────────────────────────────────────────────
 const normalizeSubjectName = (name: string): string => {
   const map: Record<string, string> = {
     English: "English", Eng: "English",
@@ -203,14 +201,237 @@ const getFullSchoolName = (school: SchoolSettings, className?: string): string =
   return `${baseName} ${level}`;
 };
 
-const getGradeAndRemark = (score: number) => {
-  if (score >= 80) return { grade: "A", remark: "Excellent" };
-  if (score >= 70) return { grade: "B", remark: "Very Good" };
-  if (score >= 60) return { grade: "C", remark: "Good" };
-  if (score >= 50) return { grade: "D", remark: "Satisfactory" };
-  if (score >= 45) return { grade: "E", remark: "Average" };
-  if (score > 0) return { grade: "F", remark: "Fair" };
-  return { grade: "-", remark: "Not graded" };
+const getRemark = (score: number): string => {
+  if (score >= 80) return "Excellent";
+  if (score >= 70) return "Very Good";
+  if (score >= 60) return "Good";
+  if (score >= 50) return "Satisfactory";
+  if (score >= 45) return "Average";
+  if (score > 0) return "Fair";
+  return "Not graded";
+};
+
+const getRemarkPillColor = (remark: string): string => {
+  const colors: Record<string, string> = {
+    Excellent: "bg-emerald-600 text-white",
+    "Very Good": "bg-blue-600 text-white",
+    Good: "bg-cyan-600 text-white",
+    Satisfactory: "bg-amber-600 text-white",
+    Average: "bg-orange-600 text-white",
+    Fair: "bg-rose-600 text-white",
+    "Not graded": "bg-slate-400 text-white",
+  };
+  return colors[remark] || "bg-slate-500 text-white";
+};
+
+const generateClassAliases = (className?: string): string[] => {
+  if (!className) return [];
+  const raw = className.trim();
+  const lower = raw.toLowerCase();
+  const set = new Set<string>([raw, lower]);
+
+  const numMatch = raw.match(/\d+/);
+  const num = numMatch ? numMatch[0] : "";
+
+  if (lower.includes("pri") || lower.includes("basic") || lower.startsWith("p")) {
+    if (num) {
+      set.add(`Primary ${num}`);
+      set.add(`Primary${num}`);
+      set.add(`Basic ${num}`);
+      set.add(`Basic${num}`);
+      set.add(`P${num}`);
+      set.add(`P ${num}`);
+      set.add(`Grade ${num}`);
+    }
+  }
+
+  if (lower.includes("kg") || lower.includes("kindergarten")) {
+    if (num) {
+      set.add(`Kindergarten ${num}`);
+      set.add(`KG ${num}`);
+      set.add(`KG${num}`);
+    } else {
+      set.add("Kindergarten");
+      set.add("KG");
+      set.add("KG 1");
+      set.add("KG 2");
+    }
+  }
+
+  if (lower.includes("nur") || lower.includes("nursery")) {
+    if (num) {
+      set.add(`Nursery ${num}`);
+      set.add(`NUR ${num}`);
+      set.add(`N${num}`);
+    } else {
+      set.add("Nursery");
+      set.add("Nursery 1");
+      set.add("Nursery 2");
+    }
+  }
+
+  if (lower.includes("playgroup") || lower.includes("play group") || lower.includes("creche") || lower.includes("toddler")) {
+    set.add("Playgroup");
+    set.add("Play Group");
+    set.add("Creche");
+    set.add("Toddler");
+    set.add("Pre-School");
+  }
+
+  return Array.from(set);
+};
+
+// ─── MULTI-STRATEGY TEACHER RESOLVER ─────────────────────────────────────────
+const resolveClassTeacherName = async (
+  studentId: string,
+  className?: string,
+  existingCard?: any,
+  rawScores?: any[]
+): Promise<string> => {
+  // Strategy 1: Check report card record directly
+  if (existingCard) {
+    const directTeacher =
+      existingCard.class_teacher_name ||
+      existingCard.teacher_name ||
+      existingCard.class_teacher;
+    if (directTeacher && directTeacher !== "Class Teacher" && directTeacher.trim() !== "") {
+      return directTeacher.trim();
+    }
+  }
+
+  // Strategy 2: Check raw scores for teacher metadata
+  if (rawScores && rawScores.length > 0) {
+    for (const sc of rawScores) {
+      const scTeacher = sc.teacher_name || sc.teacher || sc.class_teacher;
+      if (scTeacher && scTeacher !== "Class Teacher" && scTeacher.trim() !== "") {
+        return scTeacher.trim();
+      }
+    }
+  }
+
+  // Strategy 3: Check teacher_classes table with class aliases
+  const aliases = generateClassAliases(className);
+  if (aliases.length > 0) {
+    try {
+      const { data: tcRows, error: tcErr } = await supabase
+        .from("teacher_classes")
+        .select("teacher_id, class_name")
+        .in("class_name", aliases);
+
+      if (!tcErr && tcRows && tcRows.length > 0) {
+        const teacherIds = tcRows.map((r: any) => r.teacher_id).filter(Boolean);
+        if (teacherIds.length > 0) {
+          const { data: profs } = await supabase
+            .from("profiles")
+            .select("id, full_name, display_name")
+            .in("id", teacherIds);
+
+          if (profs && profs.length > 0) {
+            const found = profs[0].full_name || profs[0].display_name;
+            if (found && found.trim()) return found.trim();
+          }
+        }
+      }
+    } catch (e) {
+      console.warn("teacher_classes lookup error:", e);
+    }
+
+    // Strategy 4: Check classes table
+    try {
+      const { data: clsRows } = await supabase
+        .from("classes")
+        .select("name, class_teacher_id, teacher_id, class_teacher_name")
+        .in("name", aliases);
+
+      if (clsRows && clsRows.length > 0) {
+        for (const cls of clsRows) {
+          if (cls.class_teacher_name && cls.class_teacher_name.trim()) {
+            return cls.class_teacher_name.trim();
+          }
+          const tId = cls.class_teacher_id || cls.teacher_id;
+          if (tId) {
+            const { data: teacherProf } = await supabase
+              .from("profiles")
+              .select("full_name, display_name")
+              .eq("id", tId)
+              .maybeSingle();
+
+            if (teacherProf) {
+              const name = teacherProf.full_name || teacherProf.display_name;
+              if (name && name.trim()) return name.trim();
+            }
+          }
+        }
+      }
+    } catch (e) {
+      console.warn("classes lookup error:", e);
+    }
+
+    // Strategy 5: Query profiles directly where role is teacher and assigned_class matches
+    try {
+      const { data: teacherProfiles } = await supabase
+        .from("profiles")
+        .select("full_name, display_name, assigned_class, class, role")
+        .eq("role", "teacher");
+
+      if (teacherProfiles && teacherProfiles.length > 0) {
+        const aliasLower = aliases.map((a) => a.toLowerCase().replace(/[\s_-]/g, ""));
+        const matchedTeacher = teacherProfiles.find((tp: any) => {
+          const target = (tp.assigned_class || tp.class || "").toLowerCase().replace(/[\s_-]/g, "");
+          return target && aliasLower.includes(target);
+        });
+
+        if (matchedTeacher) {
+          const name = matchedTeacher.full_name || matchedTeacher.display_name;
+          if (name && name.trim()) return name.trim();
+        }
+      }
+    } catch (e) {
+      console.warn("teacher profiles lookup error:", e);
+    }
+  }
+
+  // Strategy 6: Check creator profile on report_cards
+  if (existingCard?.generated_by || existingCard?.teacher_id) {
+    try {
+      const uid = existingCard.generated_by || existingCard.teacher_id;
+      const { data: creatorProf } = await supabase
+        .from("profiles")
+        .select("full_name, display_name")
+        .eq("id", uid)
+        .maybeSingle();
+
+      if (creatorProf) {
+        const name = creatorProf.full_name || creatorProf.display_name;
+        if (name && name.trim()) return name.trim();
+      }
+    } catch (e) {
+      console.warn("creator lookup error:", e);
+    }
+  }
+
+  // Strategy 7: Check score uploaded_by
+  if (rawScores && rawScores.length > 0) {
+    for (const sc of rawScores) {
+      const creatorId = sc.created_by || sc.uploaded_by || sc.teacher_id;
+      if (creatorId) {
+        try {
+          const { data: scUser } = await supabase
+            .from("profiles")
+            .select("full_name, display_name")
+            .eq("id", creatorId)
+            .maybeSingle();
+
+          if (scUser) {
+            const name = scUser.full_name || scUser.display_name;
+            if (name && name.trim()) return name.trim();
+          }
+        } catch {}
+      }
+    }
+  }
+
+  return "Class Teacher";
 };
 
 const buildReportSubjectRows = (scores: SubjectScore[]): SubjectScore[] => {
@@ -225,12 +446,10 @@ const buildReportSubjectRows = (scores: SubjectScore[]): SubjectScore[] => {
     const name = normalizeSubjectName(s.subject);
     const existing = byName.get(name);
     if (!existing || (Number(s.total) || 0) > (Number(existing.total) || 0)) {
-      const { grade, remark } = getGradeAndRemark(s.total);
       byName.set(name, {
         ...s,
         subject: name,
-        grade,
-        remark: s.remark || remark,
+        remark: s.remark || getRemark(s.total),
       });
     }
   }
@@ -246,48 +465,6 @@ const buildReportSubjectRows = (scores: SubjectScore[]): SubjectScore[] => {
       ...s,
       subject_display: SUBJECT_DISPLAY_NAMES[s.subject] ?? s.subject_display ?? s.subject,
     }));
-};
-
-const getTeacherForClass = async (className: string): Promise<{ id: string; full_name: string } | null> => {
-  try {
-    const { data, error } = await supabase
-      .from("teacher_classes")
-      .select(`
-        teacher_id,
-        teacher:profiles!teacher_classes_teacher_id_fkey(
-          id,
-          full_name,
-          display_name
-        )
-      `)
-      .eq("class_name", className)
-      .maybeSingle();
-
-    if (error || !data) return null;
-    const teacherData = Array.isArray(data.teacher) ? data.teacher[0] : data.teacher;
-    if (!teacherData) return null;
-
-    return {
-      id: data.teacher_id,
-      full_name: teacherData.full_name || teacherData.display_name || "Class Teacher",
-    };
-  } catch (error) {
-    console.error("Error fetching teacher for class:", error);
-    return null;
-  }
-};
-
-const getRemarkPillColor = (remark: string): string => {
-  const colors: Record<string, string> = {
-    Excellent: "bg-emerald-600 text-white",
-    "Very Good": "bg-blue-600 text-white",
-    Good: "bg-cyan-600 text-white",
-    Satisfactory: "bg-amber-600 text-white",
-    Average: "bg-orange-600 text-white",
-    Fair: "bg-rose-600 text-white",
-    "Not graded": "bg-slate-400 text-white",
-  };
-  return colors[remark] || "bg-slate-500 text-white";
 };
 
 const generateRatings = (averageScore: number) => {
@@ -328,7 +505,7 @@ function StarRating({ rating, max = 5 }: { rating: number; max?: number }) {
 }
 
 // ═══════════════════════════════════════════════════════════════
-// ADMIN PREVIEW CONTENT
+// ADMIN REPORT PREVIEW COMPONENT
 // ═══════════════════════════════════════════════════════════════
 function AdminReportPreviewContent() {
   const router = useRouter();
@@ -346,7 +523,6 @@ function AdminReportPreviewContent() {
   const [totalScore, setTotalScore] = useState(0);
   const [averageScore, setAverageScore] = useState(0);
   const [overallRemark, setOverallRemark] = useState("");
-  const [overallGrade, setOverallGrade] = useState("");
   const [teacherComment, setTeacherComment] = useState("");
   const [principalComment, setPrincipalComment] = useState("");
   const [classTeacher, setClassTeacher] = useState("");
@@ -358,22 +534,37 @@ function AdminReportPreviewContent() {
   const [tempPrincipalComment, setTempPrincipalComment] = useState("");
   const [generatingComments, setGeneratingComments] = useState(false);
 
-  // ─── Handle Print ──────────────────────────────────────────────────────────
+  // ─── React To Print Handler ───────────────────────────────────────────────
   const handlePrint = useReactToPrint({
     contentRef: printRef,
     documentTitle: `Report_${student?.display_name || "Student"}_${paramTerm}_${paramYear}`,
     pageStyle: `
-      @page { size: A4 portrait; margin: 0.35cm; }
+      @page {
+        size: A4 portrait;
+        margin: 4mm;
+      }
       @media print {
-        * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
-        html, body { height: 100% !important; overflow: hidden !important; }
-        body { background: white !important; margin: 0 !important; padding: 0 !important; }
-        .no-print { display: none !important; }
-        .print-card { 
-          page-break-inside: avoid !important; 
-          break-inside: avoid !important; 
-          height: 100% !important;
-          max-height: 100vh !important;
+        html, body {
+          width: 210mm !important;
+          height: 297mm !important;
+          margin: 0 !important;
+          padding: 0 !important;
+          background: white !important;
+          overflow: hidden !important;
+        }
+        * {
+          -webkit-print-color-adjust: exact !important;
+          print-color-adjust: exact !important;
+        }
+        .no-print {
+          display: none !important;
+        }
+        .print-card {
+          page-break-inside: avoid !important;
+          break-inside: avoid !important;
+          width: 100% !important;
+          max-height: 288mm !important;
+          overflow: hidden !important;
         }
       }
     `,
@@ -417,7 +608,7 @@ function AdminReportPreviewContent() {
         return schoolSet.next_term_resume || schoolSet.next_term_resumption_date || schoolSet.next_term_start || null;
       }
     } catch (err) {
-      console.warn("Error fetching next term resumption date:", err);
+      console.warn("Error fetching resumption date:", err);
     }
     return null;
   }, []);
@@ -473,7 +664,6 @@ function AdminReportPreviewContent() {
             principal_comment: generatedRemark,
             class: std.class,
             average: Math.round(avg),
-            grade: getGradeAndRemark(avg).grade,
             status: "generated",
           },
           { onConflict: "student_id,term,session_year" }
@@ -494,7 +684,7 @@ function AdminReportPreviewContent() {
     [studentId, paramTerm, paramYear]
   );
 
-  // ─── Load Scores & Setup ──────────────────────────────────────────────────
+  // ─── Load Student Record, Scores & Teacher ─────────────────────────────────
   const loadScores = useCallback(async () => {
     if (!studentId) {
       toast.error("No student ID provided");
@@ -515,13 +705,6 @@ function AdminReportPreviewContent() {
       }
       setStudent(sd);
 
-      if (sd.class) {
-        const teacher = await getTeacherForClass(sd.class);
-        setClassTeacher(teacher?.full_name || "Class Teacher");
-      } else {
-        setClassTeacher("Class Teacher");
-      }
-
       const dynamicResume = await fetchResumptionDate(paramTerm, paramYear);
       if (dynamicResume) setResumptionDate(dynamicResume);
 
@@ -531,6 +714,18 @@ function AdminReportPreviewContent() {
         .eq("student_id", studentId)
         .eq("term", paramTerm)
         .eq("academic_year", paramYear);
+
+      const { data: existingCard } = await supabase
+        .from("report_cards")
+        .select("*")
+        .eq("student_id", studentId)
+        .eq("term", paramTerm)
+        .eq("session_year", paramYear)
+        .maybeSingle();
+
+      // Resolve Teacher using Multi-Strategy Resolver
+      const resolvedTeacher = await resolveClassTeacherName(studentId, sd.class, existingCard, scores || []);
+      setClassTeacher(resolvedTeacher);
 
       if (!scores || scores.length === 0) {
         setLoading(false);
@@ -542,15 +737,13 @@ function AdminReportPreviewContent() {
         const exam = Number(s.exam_score) || 0;
         const total = ca + exam;
         const canonicalName = normalizeSubjectName(s.subject);
-        const { grade, remark } = getGradeAndRemark(total);
         return {
           subject: canonicalName,
           subject_display: canonicalName,
           ca,
           exam,
           total,
-          grade,
-          remark,
+          remark: s.remark || getRemark(total),
         };
       });
 
@@ -558,20 +751,10 @@ function AdminReportPreviewContent() {
       setSubjects(sortedSubjects);
       const total = sortedSubjects.reduce((sum, s) => sum + s.total, 0);
       const avg = sortedSubjects.length > 0 ? total / sortedSubjects.length : 0;
-      const { grade: oGrade, remark: oRemark } = getGradeAndRemark(avg);
 
       setTotalScore(total);
       setAverageScore(avg);
-      setOverallGrade(oGrade);
-      setOverallRemark(oRemark);
-
-      const { data: existingCard } = await supabase
-        .from("report_cards")
-        .select("*")
-        .eq("student_id", studentId)
-        .eq("term", paramTerm)
-        .eq("session_year", paramYear)
-        .maybeSingle();
+      setOverallRemark(getRemark(avg));
 
       if (existingCard) {
         setTeacherComment(existingCard.teacher_comment || "");
@@ -586,7 +769,7 @@ function AdminReportPreviewContent() {
       }
     } catch (e) {
       console.error(e);
-      toast.error("Failed to load preview");
+      toast.error("Failed to load report data");
     } finally {
       setLoading(false);
     }
@@ -600,11 +783,11 @@ function AdminReportPreviewContent() {
     loadScores();
   }, [loadScores]);
 
-  // ─── Manual Action System Remark Regeneration ──────────────────────────────
+  // ─── Manual System Comment Regeneration ──────────────────────────────────
   const handleRegeneratePrincipal = useCallback(async () => {
     if (!student || subjects.length === 0) return;
     await generateAndSavePrincipalComment(student, subjects, averageScore);
-    toast.success("Comment updated and saved!");
+    toast.success("Principal comment generated and saved!");
   }, [student, subjects, averageScore, generateAndSavePrincipalComment]);
 
   // ─── Manual Save Remarks ───────────────────────────────────────────────────
@@ -668,7 +851,7 @@ function AdminReportPreviewContent() {
       <div className="flex items-center justify-center min-h-[60vh] p-4">
         <div className="flex flex-col items-center gap-3">
           <Loader2 className="h-8 w-8 animate-spin text-blue-600" />
-          <p className="text-sm text-gray-500 font-medium">Loading live preview…</p>
+          <p className="text-sm text-gray-500 font-medium">Loading report card preview…</p>
         </div>
       </div>
     );
@@ -710,8 +893,8 @@ function AdminReportPreviewContent() {
   const nextTermFormatted = getResumeDateString();
 
   const fallbackPrincipalRemark = averageScore >= 50 
-    ? "Promising academic status. Consistent work and preparation will secure higher outcomes next term." 
-    : "Requires specialized attention and focused remedial study in key foundational subjects.";
+    ? "Promising academic performance. Consistent effort will yield even greater results next term." 
+    : "Requires concentrated effort and remedial guidance in core foundational areas.";
 
   return (
     <div className="w-full max-w-5xl mx-auto px-2 sm:px-4 md:px-6 py-3 sm:py-4 pb-20 print:p-0 print:max-w-none bg-slate-100 print:bg-white min-h-screen">
@@ -721,7 +904,7 @@ function AdminReportPreviewContent() {
         <div className="flex items-center justify-between gap-2">
           <div>
             <h1 className="text-base sm:text-lg font-bold text-gray-800 flex items-center gap-1.5">
-              <span>Live Report Card Preview</span>
+              <span>Terminal Report Card Preview</span>
             </h1>
             <p className="text-xs text-gray-500 mt-0.5">
               {fullName} &bull; {paramTerm} Term &bull; {paramYear}
@@ -730,12 +913,12 @@ function AdminReportPreviewContent() {
           <div className="flex items-center gap-2">
             <Button variant="ghost" size="sm" onClick={() => router.back()} className="h-8 text-xs px-2.5 gap-1">
               <ArrowLeft className="h-3.5 w-3.5" />
-              <span>Back to Broadsheet</span>
+              <span>Back</span>
             </Button>
             {subjects.length > 0 && (
               <Button onClick={handlePrint} className="h-8 bg-blue-700 hover:bg-blue-800 text-white text-xs px-3.5 gap-1.5 shadow-sm">
                 <Printer className="h-3.5 w-3.5" />
-                <span>Print Report</span>
+                <span>Print / Download PDF</span>
               </Button>
             )}
           </div>
@@ -745,7 +928,7 @@ function AdminReportPreviewContent() {
           <div className="bg-blue-50 border border-blue-200 rounded-lg p-2.5 flex items-center gap-2.5">
             <ClipboardCheck className="h-4 w-4 text-blue-700 shrink-0" />
             <div className="flex-1 min-w-0 text-xs text-blue-900">
-              <span className="font-bold">Assigned Teacher:</span> {classTeacher} &bull; <span className="text-blue-700">Class: {student?.class || "N/A"}</span>
+              <span className="font-bold">Class Teacher:</span> {classTeacher} &bull; <span className="text-blue-700">Class: {student?.class || "N/A"}</span>
             </div>
           </div>
         )}
@@ -765,7 +948,7 @@ function AdminReportPreviewContent() {
       )}
 
       {/* ═══════════════════════════════════════════════════════════════ */}
-      {/*  STANDARDIZED REPORT CARD SHEET (SINGLE PAGE A4 COMPLIANT)     */}
+      {/*  STANDARDIZED REPORT CARD CERTIFICATE (SINGLE PAGE A4 FORMAT)   */}
       {/* ═══════════════════════════════════════════════════════════════ */}
       {subjects.length > 0 && (
         <div ref={printRef} className="print-card font-sans">
@@ -888,7 +1071,7 @@ function AdminReportPreviewContent() {
                   <span className="text-[8.5px] font-bold uppercase text-emerald-800 tracking-wider block">Overall Standing</span>
                   <div className="flex items-center justify-center gap-1 mt-0.5">
                     <span className="text-xs print:text-[11px] font-black text-emerald-900 uppercase">
-                      Grade {overallGrade} &bull; {overallRemark}
+                      {overallRemark}
                     </span>
                   </div>
                 </div>
@@ -914,8 +1097,7 @@ function AdminReportPreviewContent() {
                         <th className="px-1 py-1.5 w-10">CA (40)</th>
                         <th className="px-1 py-1.5 w-12">Exam (60)</th>
                         <th className="px-1 py-1.5 w-12">Total</th>
-                        <th className="px-1 py-1.5 w-8">Grd</th>
-                        <th className="px-2 py-1.5 text-center w-20">Remark</th>
+                        <th className="px-2 py-1.5 text-center w-24">Remark</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-blue-50">
@@ -939,12 +1121,9 @@ function AdminReportPreviewContent() {
                               {s.total}
                             </span>
                           </td>
-                          <td className="px-1 py-1 text-center font-extrabold text-slate-800 border-r border-blue-50">
-                            {s.grade || "-"}
-                          </td>
                           <td className="px-2 py-1 text-center">
                             <span className={cn(
-                              "inline-block px-1.5 py-[1px] rounded-full text-[8px] font-bold tracking-wide uppercase",
+                              "inline-block px-2 py-[1px] rounded-full text-[8px] font-bold tracking-wide uppercase",
                               getRemarkPillColor(s.remark)
                             )}>
                               {s.remark}
@@ -955,12 +1134,11 @@ function AdminReportPreviewContent() {
                     </tbody>
                     <tfoot>
                       <tr className="bg-blue-100/80 font-black border-t-2 border-blue-900 text-blue-950 text-[10px] print:text-[9px]">
-                        <td className="px-2 py-1.5 uppercase tracking-wide">Summary Totals</td>
-                        <td colSpan={2} className="px-1 py-1.5 text-center text-slate-600 font-bold text-[8.5px]">
+                        <td className="px-2 py-1.5 uppercase tracking-wide border-r border-blue-200">Summary Totals</td>
+                        <td colSpan={2} className="px-1 py-1.5 text-center text-slate-600 font-bold text-[8.5px] border-r border-blue-200">
                           Avg: {fmtAvg}%
                         </td>
-                        <td className="px-1 py-1.5 text-center font-black text-blue-900 text-[11px]">{totalScore}</td>
-                        <td className="px-1 py-1.5 text-center font-black">{overallGrade}</td>
+                        <td className="px-1 py-1.5 text-center font-black text-blue-900 text-[11px] border-r border-blue-200">{totalScore}</td>
                         <td className="px-2 py-1.5 text-center text-[9px] uppercase font-black text-blue-900">{overallRemark}</td>
                       </tr>
                     </tfoot>
@@ -1035,11 +1213,12 @@ function AdminReportPreviewContent() {
                           Academic Grading
                         </span>
                         <div className="space-y-0.5 text-slate-600 font-medium">
-                          <div className="flex justify-between"><span>80 - 100%</span><strong className="text-emerald-700">A (Distinction)</strong></div>
-                          <div className="flex justify-between"><span>70 - 79%</span><strong className="text-blue-700">B (Very Good)</strong></div>
-                          <div className="flex justify-between"><span>60 - 69%</span><strong className="text-cyan-700">C (Good)</strong></div>
-                          <div className="flex justify-between"><span>50 - 59%</span><strong className="text-amber-700">D (Pass)</strong></div>
-                          <div className="flex justify-between"><span>0 - 49%</span><strong className="text-rose-700">F (Fail)</strong></div>
+                          <div className="flex justify-between"><span>80 - 100%</span><strong className="text-emerald-700">Excellent</strong></div>
+                          <div className="flex justify-between"><span>70 - 79%</span><strong className="text-blue-700">Very Good</strong></div>
+                          <div className="flex justify-between"><span>60 - 69%</span><strong className="text-cyan-700">Good</strong></div>
+                          <div className="flex justify-between"><span>50 - 59%</span><strong className="text-amber-700">Satisfactory</strong></div>
+                          <div className="flex justify-between"><span>45 - 49%</span><strong className="text-orange-700">Average</strong></div>
+                          <div className="flex justify-between"><span>0 - 44%</span><strong className="text-rose-700">Fair</strong></div>
                         </div>
                       </div>
 
