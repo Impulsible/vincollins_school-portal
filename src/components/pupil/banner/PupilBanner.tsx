@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-unused-vars */
 /* eslint-disable react-hooks/exhaustive-deps */
 /* eslint-disable react-hooks/set-state-in-effect */
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -20,7 +21,9 @@ import { toast } from 'sonner'
 import { supabase } from '@/lib/supabase/client'
 
 // ── Types ────────────────────────────────────────────────────────────────────
-interface AcademicStats {
+export type PupilLevel = 'creche' | 'playgroup' | 'nursery' | 'kindergarten' | 'primary' | 'secondary'
+
+export interface AcademicStats {
   termProgress: string
   completedSubjects: number
   totalSubjects: number
@@ -30,7 +33,7 @@ interface AcademicStats {
   pendingTheoryCount: number
 }
 
-interface PupilBannerProps {
+export interface PupilBannerProps {
   fullName: string
   firstName?: string
   className?: string
@@ -57,71 +60,17 @@ interface BgShape {
   bottom?: string
 }
 
+interface LevelSubjectConfig {
+  defaultTotal: number
+  minimumSubjects: number
+  label: string
+}
+
 // ── Constants ────────────────────────────────────────────────────────────────
 const MARKS_PER_SUBJECT = 100
 const QUOTE_ROTATION_MS = 15000
 const LANGUAGE_ROTATION_MS = 4500
 const MAX_SESSION_HOURS = 12
-
-// ── Level-aware subject configuration ────────────────────────────────────────
-/**
- * Detect the academic level from the pupil's class name.
- * Order matters — most specific checks run first.
- */
-const getClassLevel = (
-  pupilClass?: string
-): 'playgroup' | 'nursery' | 'kindergarten' | 'primary' => {
-  if (!pupilClass) return 'primary'
-  const lower = pupilClass.toLowerCase().trim()
-
-  // 1. Playgroup (most specific)
-  if (
-    lower.includes('playgroup') ||
-    lower.includes('play group') ||
-    lower.includes('play-group')
-  ) {
-    return 'playgroup'
-  }
-
-  // 2. Kindergarten / Pre-school
-  if (
-    lower.includes('kindergarten') ||
-    lower.includes('kg') ||
-    lower.includes('pre-school') ||
-    lower.includes('preschool') ||
-    lower.includes('pre school')
-  ) {
-    return 'kindergarten'
-  }
-
-  // 3. Nursery
-  if (lower.includes('nursery')) {
-    return 'nursery'
-  }
-
-  // 4. Default → Primary
-  return 'primary'
-}
-
-/**
- * totalSubjects   → safe upper bound shown in the UI (never overflows)
- * minimumSubjects → threshold at which the term is marked COMPLETE (100%)
- */
-const LEVEL_CONFIG = {
-  playgroup:    { totalSubjects: 20, minimumSubjects: 13 },
-  nursery:      { totalSubjects: 20, minimumSubjects: 13 },
-  kindergarten: { totalSubjects: 20, minimumSubjects: 13 },
-  primary:      { totalSubjects: 22, minimumSubjects: 20 },
-} as const
-
-const PRIMARY_SUBJECTS = [
-  'English', 'Mathematics', 'Basic Science', 'Social Studies', 'Phonics',
-  'Yoruba', 'Civic Education', 'Creative Arts', 'Agriculture',
-  'Computer Education', 'Christian Religious Studies', 'French',
-  'Quantitative Reasoning', 'Verbal Reasoning', 'Music', 'Handwriting',
-  'Literature', 'Vocational Aptitude', 'History', 'Security Education',
-  'Home Economics', 'Physical and Health Education',
-]
 
 const TITLE_PREFIXES = ['dr.', 'dr', 'prof.', 'prof', 'mr.', 'mr', 'mrs.', 'mrs', 'ms.', 'ms', 'master', 'master.']
 
@@ -130,13 +79,116 @@ const CONFETTI_COLORS = [
   'bg-violet-400', 'bg-emerald-400', 'bg-orange-400',
 ]
 
+// ── Level-aware subject configurations ───────────────────────────────────────
+const LEVEL_CONFIGS: Record<PupilLevel, LevelSubjectConfig> = {
+  creche: {
+    defaultTotal: 5,
+    minimumSubjects: 4,
+    label: 'Creche / Toddler',
+  },
+  playgroup: {
+    defaultTotal: 7,
+    minimumSubjects: 5,
+    label: 'Playgroup',
+  },
+  nursery: {
+    defaultTotal: 10,
+    minimumSubjects: 7,
+    label: 'Nursery',
+  },
+  kindergarten: {
+    defaultTotal: 12,
+    minimumSubjects: 9,
+    label: 'Kindergarten',
+  },
+  primary: {
+    defaultTotal: 18,
+    minimumSubjects: 14,
+    label: 'Primary',
+  },
+  secondary: {
+    defaultTotal: 16,
+    minimumSubjects: 12,
+    label: 'Secondary',
+  },
+}
+
+/**
+ * Intelligent class level detector with full Early Years word-boundary sensitivity.
+ */
+export const getClassLevel = (pupilClass?: string): PupilLevel => {
+  if (!pupilClass) return 'primary'
+  const lower = pupilClass.toLowerCase().trim()
+
+  // 1. Creche / Baby / Toddler
+  if (
+    lower.includes('creche') ||
+    lower.includes('crèche') ||
+    lower.includes('toddler') ||
+    lower.includes('infant') ||
+    lower.includes('baby room')
+  ) {
+    return 'creche'
+  }
+
+  // 2. Playgroup
+  if (
+    lower.includes('playgroup') ||
+    lower.includes('play group') ||
+    lower.includes('play-group') ||
+    lower.includes('pre-kg') ||
+    lower.includes('pre kg') ||
+    lower.includes('pre-nursery') ||
+    lower.includes('prenursery') ||
+    /\bpg\b/i.test(lower)
+  ) {
+    return 'playgroup'
+  }
+
+  // 3. Kindergarten / Reception
+  if (
+    lower.includes('kindergarten') ||
+    lower.includes('reception') ||
+    lower.includes('pre-school') ||
+    lower.includes('preschool') ||
+    lower.includes('pre school') ||
+    /\bkg\b/i.test(lower) ||
+    /\bkg\s*[1-3]\b/i.test(lower)
+  ) {
+    return 'kindergarten'
+  }
+
+  // 4. Nursery
+  if (lower.includes('nursery') || /\bnur\b/i.test(lower) || /\bnur\s*[1-3]\b/i.test(lower)) {
+    return 'nursery'
+  }
+
+  // 5. Secondary
+  if (
+    lower.includes('jss') ||
+    lower.includes('sss') ||
+    lower.includes('secondary') ||
+    lower.includes('grade 7') ||
+    lower.includes('grade 8') ||
+    lower.includes('grade 9') ||
+    lower.includes('grade 10') ||
+    lower.includes('grade 11') ||
+    lower.includes('grade 12')
+  ) {
+    return 'secondary'
+  }
+
+  // 6. Default → Primary
+  return 'primary'
+}
+
 const getEmptyStats = (total: number): AcademicStats => ({
   termProgress: `0/${total}`,
   completedSubjects: 0,
   totalSubjects: total,
   averagePercentage: 0,
   marksObtained: 0,
-  totalMarks: 0,
+  totalMarks: total * MARKS_PER_SUBJECT,
   pendingTheoryCount: 0,
 })
 
@@ -144,14 +196,14 @@ const QUOTES = {
   morning: [
     { text: "Every morning is a new chance to shine, {name}! 🌟", author: "School Motto" },
     { text: "Today is a great day to learn something amazing, {name}!", author: "Your Teacher" },
-    { text: "You are smart, kind, and capable, {name}. Believe it!", author: "Vincollins" },
-    { text: "Rise and shine, {name}! The world is waiting for your brilliance!", author: "Vincollins" },
+    { text: "You are smart, kind, and capable, {name}. Believe it!", author: "School Values" },
+    { text: "Rise and shine, {name}! The world is waiting for your brilliance!", author: "School Motto" },
   ],
   afternoon: [
     { text: "You're doing amazing, {name}! Keep going strong!", author: "Your Teacher" },
     { text: "Hard work + fun = success! You've got this, {name}!", author: "School Motto" },
-    { text: "You're a star, {name}! Never forget how bright you shine!", author: "Vincollins" },
-    { text: "Stay curious, {name}! The world is full of wonders to discover!", author: "Your Teacher" },
+    { text: "You're a star, {name}! Never forget how bright you shine!", author: "Your Teacher" },
+    { text: "Stay curious, {name}! The world is full of wonders to discover!", author: "School Values" },
   ],
   evening: [
     { text: "You did great today, {name}! Rest and dream big!", author: "Your Teacher" },
@@ -171,12 +223,6 @@ const REMARK_TIERS = [
 ]
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
-/**
- * Extract true First Name (Given Name).
- * 1. Priority: Explicit `firstName` prop from database column `profile.first_name`
- * 2. Handle titles (e.g., "Master Muaz" → "Muaz")
- * 3. Default to first word (`parts[0]`) for standard "First Last" order
- */
 const extractFirstName = (fullName: string, explicitFirstName?: string): string => {
   if (explicitFirstName && explicitFirstName.trim()) {
     return explicitFirstName.trim()
@@ -191,6 +237,30 @@ const extractFirstName = (fullName: string, explicitFirstName?: string): string 
   }
 
   return parts[0]
+}
+
+const formatSubjectTitle = (str: string): string => {
+  return str
+    .trim()
+    .replace(/[_-]+/g, ' ')
+    .split(/\s+/)
+    .map(w => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase())
+    .join(' ')
+}
+
+/**
+ * Level-aware subject completion evaluator.
+ * Early Years assessments don't require formal 60-mark written exams to count.
+ */
+const isSubjectDone = (level: PupilLevel, ca: number, exam: number, total: number): boolean => {
+  if (level === 'creche' || level === 'playgroup') {
+    return total > 0 || ca > 0 || exam > 0
+  }
+  if (level === 'nursery' || level === 'kindergarten') {
+    return (ca > 0 && exam > 0) || total >= 30 || exam > 0
+  }
+  // Primary / Secondary
+  return (ca > 0 && exam > 0) || exam > 0 || total >= 40
 }
 
 const getQuoteSet = (hour: number) => {
@@ -222,7 +292,7 @@ const formatDuration = (start: Date | null, current: Date | null): string => {
   return `${h}:${m}:${s}`
 }
 
-// ── Animated Background Shapes ───────────────────────────────────────────────
+// ── Background & Visual Components ───────────────────────────────────────────
 const BG_SHAPES: BgShape[] = [
   { shape: 'circle', w: 280, h: 280, top: '-80px', left: '-80px', color: 'bg-emerald-500/5', delay: 0 },
   { shape: 'circle', w: 200, h: 200, top: '60%', left: '-60px', color: 'bg-violet-500/5', delay: 0.5 },
@@ -263,7 +333,6 @@ const BgShapes = () => (
   </div>
 )
 
-// ── Confetti ─────────────────────────────────────────────────────────────────
 const ConfettiPiece = ({ delay, color, x, rot, duration }: {
   delay: number; color: string; x: number; rot: number; duration: number;
 }) => (
@@ -275,7 +344,6 @@ const ConfettiPiece = ({ delay, color, x, rot, duration }: {
   />
 )
 
-// ── Meta Badge ───────────────────────────────────────────────────────────────
 const MetaBadge = ({
   icon: Icon, children, tone = 'default', className: cls,
 }: {
@@ -303,7 +371,6 @@ const MetaBadge = ({
   )
 }
 
-// ── Class Badge ──────────────────────────────────────────────────────────────
 const ClassBadge = ({
   icon: Icon, children, tone = 'default',
 }: {
@@ -327,7 +394,6 @@ const ClassBadge = ({
   )
 }
 
-// ── Stat Card ────────────────────────────────────────────────────────────────
 const StatCard = ({
   gradient, icon, value, label, sub, pulse, delay = 0,
 }: {
@@ -379,7 +445,6 @@ const StatCard = ({
   </motion.div>
 )
 
-// ── Term Progress Bar ────────────────────────────────────────────────────────
 const TermProgressBar = ({ value, isComplete }: { value: number; isComplete: boolean }) => {
   const pct = Math.min(Math.round(value), 100)
   return (
@@ -422,7 +487,6 @@ const TermProgressBar = ({ value, isComplete }: { value: number; isComplete: boo
   )
 }
 
-// ── Animated Ring ────────────────────────────────────────────────────────────
 const AnimatedRing = ({ isTermComplete }: { isTermComplete: boolean }) => {
   const colors = isTermComplete
     ? 'from-yellow-400 via-amber-400 to-orange-400'
@@ -467,7 +531,6 @@ const AnimatedRing = ({ isTermComplete }: { isTermComplete: boolean }) => {
   )
 }
 
-// ── Encouragement Banner ────────────────────────────────────────────────────
 const EncouragementBanner = ({
   variant, firstName, completed, totalSubjects,
 }: {
@@ -526,13 +589,13 @@ const EncouragementBanner = ({
 }
 
 // ═══════════════════════════════════════════════════════════════════
-// MAIN BANNER
+// MAIN COMPONENT
 // ═══════════════════════════════════════════════════════════════════
 export function PupilBanner({
   fullName,
   firstName: propFirstName,
-  className,
-  class: pupilClass,
+  className: wrapperClassName,
+  class: pupilClassProp,
   classArm,
   currentTerm,
   currentSession,
@@ -550,6 +613,7 @@ export function PupilBanner({
   const [showTermComplete, setShowTermComplete] = useState(false)
   const [quoteKey, setQuoteKey] = useState(0)
   const [greetingIndex, setGreetingIndex] = useState(0)
+  const [detectedClass, setDetectedClass] = useState<string>(pupilClassProp || '')
   const prevAvg = useRef(0)
   const hasShownTermCompleteToast = useRef(false)
 
@@ -560,15 +624,14 @@ export function PupilBanner({
   )
 
   // ─── Level-aware subject thresholds ──────────────────────────────────
-  const levelConfig = useMemo(
-    () => LEVEL_CONFIG[getClassLevel(pupilClass)],
-    [pupilClass]
-  )
-  const { totalSubjects, minimumSubjects } = levelConfig
+  const activeClass = pupilClassProp || detectedClass || ''
+  const pupilLevel = useMemo(() => getClassLevel(activeClass), [activeClass])
+  const levelConfig = useMemo(() => LEVEL_CONFIGS[pupilLevel], [pupilLevel])
+  const { defaultTotal, minimumSubjects } = levelConfig
 
   // ─── Academic Stats State ────────────────────────────────────────────
   const [academicStats, setAcademicStats] = useState<AcademicStats>(() =>
-    getEmptyStats(totalSubjects)
+    getEmptyStats(defaultTotal)
   )
   const [loading, setLoading] = useState(true)
 
@@ -580,7 +643,7 @@ export function PupilBanner({
     return () => clearInterval(t)
   }, [])
 
-  // ─── Session Timer — persists on reload, restarts on login / 12h stale ─
+  // ─── Session Timer ─────────────────────────────────────────────────────
   useEffect(() => {
     if (!mounted || !pupilId) return
 
@@ -604,93 +667,195 @@ export function PupilBanner({
     }
   }, [mounted, pupilId])
 
-  // ─── Fetch Stats ───────────────────────────────────────────────────────
+  // ─── Fetch Stats: Dynamic Early Years & Primary Agnostic ───────────────
   const fetchStats = useCallback(async () => {
+    // 1. If explicit academicStats are passed from parent, use them directly
     if (propsAcademicStats) {
-      const completedSubjects = propsAcademicStats.completedSubjects || 0
-      const avg = propsAcademicStats.averagePercentage || 0
-      let marksObtained = propsAcademicStats.marksObtained || 0
+      const completed = propsAcademicStats.completedSubjects ?? 0
+      const avg = propsAcademicStats.averagePercentage ?? 0
+      let marks = propsAcademicStats.marksObtained ?? 0
 
-      if (marksObtained === 0 && avg > 0 && completedSubjects > 0) {
-        marksObtained = Math.round(avg * completedSubjects)
+      if (marks === 0 && avg > 0 && completed > 0) {
+        marks = Math.round(avg * completed)
       }
 
+      const totalSubjs = propsAcademicStats.totalSubjects && propsAcademicStats.totalSubjects > 0
+        ? propsAcademicStats.totalSubjects
+        : Math.max(completed, defaultTotal)
+
       setAcademicStats({
-        termProgress: `${completedSubjects}/${totalSubjects}`,
-        completedSubjects,
-        totalSubjects,
+        termProgress: `${completed}/${totalSubjs}`,
+        completedSubjects: completed,
+        totalSubjects: totalSubjs,
         averagePercentage: avg,
-        marksObtained,
-        totalMarks: totalSubjects * MARKS_PER_SUBJECT,
-        pendingTheoryCount: propsAcademicStats.pendingTheoryCount || 0,
+        marksObtained: marks,
+        totalMarks: totalSubjs * MARKS_PER_SUBJECT,
+        pendingTheoryCount: propsAcademicStats.pendingTheoryCount ?? 0,
       })
       setLoading(false)
       return
     }
 
     if (!pupilId || !currentTerm || !currentSession) {
-      setAcademicStats(getEmptyStats(totalSubjects))
+      setAcademicStats(getEmptyStats(defaultTotal))
       setLoading(false)
       return
     }
 
     try {
-      const { data: scores, error } = await supabase
+      // 2. Fetch student's class if missing to guarantee correct level detection
+      let resolvedClass = activeClass
+      if (!resolvedClass) {
+        const { data: prof } = await supabase
+          .from('profiles')
+          .select('class, class_name')
+          .eq('id', pupilId)
+          .maybeSingle()
+        if (prof?.class || prof?.class_name) {
+          resolvedClass = prof.class || prof.class_name
+          setDetectedClass(resolvedClass)
+        }
+      }
+
+      const resolvedLevel = getClassLevel(resolvedClass)
+      const curLevelConfig = LEVEL_CONFIGS[resolvedLevel]
+
+      // 3. Query scores from primary_scores
+      const { data: scores, error: scoresErr } = await supabase
         .from('primary_scores')
         .select('subject, ca_score, exam_score, total_score')
         .eq('student_id', pupilId)
         .eq('term', currentTerm)
         .eq('academic_year', currentSession)
 
-      if (error || !scores?.length) {
-        setAcademicStats(getEmptyStats(totalSubjects))
+      let scoreRows = scores || []
+
+      // 4. Fallback: If primary_scores is empty, check report_cards
+      if ((scoresErr || scoreRows.length === 0) && pupilId) {
+        const { data: rc } = await supabase
+          .from('report_cards')
+          .select('subjects, total_subjects, average_score, overall_average, total_marks, total_score')
+          .eq('student_id', pupilId)
+          .eq('term', currentTerm)
+          .order('created_at', { ascending: false })
+          .limit(1)
+          .maybeSingle()
+
+        if (rc) {
+          const rcSubjects = Array.isArray(rc.subjects) ? rc.subjects : []
+          if (rcSubjects.length > 0) {
+            scoreRows = rcSubjects.map((s: any) => ({
+              subject: s.subject || s.subject_name || s.name || '',
+              ca_score: s.ca ?? s.ca_score ?? 0,
+              exam_score: s.exam ?? s.exam_score ?? 0,
+              total_score: s.total ?? s.total_score ?? s.score ?? 0,
+            }))
+          } else {
+            const avg = Number(rc.overall_average ?? rc.average_score ?? 0)
+            const marks = Number(rc.total_marks ?? rc.total_score ?? 0)
+            const total = Number(rc.total_subjects ?? curLevelConfig.defaultTotal)
+            const completed = total > 0 && marks > 0 ? total : 0
+
+            setAcademicStats({
+              termProgress: `${completed}/${total}`,
+              completedSubjects: completed,
+              totalSubjects: total,
+              averagePercentage: avg,
+              marksObtained: marks,
+              totalMarks: total * MARKS_PER_SUBJECT,
+              pendingTheoryCount: 0,
+            })
+            setLoading(false)
+            return
+          }
+        }
+      }
+
+      if (!scoreRows.length) {
+        setAcademicStats(getEmptyStats(curLevelConfig.defaultTotal))
         setLoading(false)
         return
       }
 
-      const subjectLookup = new Map(PRIMARY_SUBJECTS.map(s => [s.toLowerCase(), s]))
-      const subjectScoreMap: Record<string, { ca: number; exam: number; total: number }> = {}
+      // 5. Aggregate ANY valid subject returned by Supabase (No whitelist exclusion)
+      const subjectMap: Record<string, { ca: number; exam: number; total: number; isDone: boolean; isPending: boolean }> = {}
 
-      scores.forEach((s: any) => {
-        const matchedSubject = subjectLookup.get(s.subject?.toLowerCase())
-        if (matchedSubject) {
-          subjectScoreMap[matchedSubject] = {
-            ca: s.ca_score || 0,
-            exam: s.exam_score || 0,
-            total: s.total_score || 0,
-          }
+      scoreRows.forEach((s: any) => {
+        const rawSubject = (s.subject || '').trim()
+        if (!rawSubject) return
+
+        const formatted = formatSubjectTitle(rawSubject)
+        const key = formatted.toLowerCase()
+
+        const ca = s.ca_score != null && !isNaN(Number(s.ca_score)) ? Number(s.ca_score) : 0
+        const exam = s.exam_score != null && !isNaN(Number(s.exam_score)) ? Number(s.exam_score) : 0
+        const rawTotal = s.total_score != null && !isNaN(Number(s.total_score)) ? Number(s.total_score) : null
+        const total = rawTotal !== null && rawTotal > 0 ? rawTotal : (ca + exam)
+
+        const isDone = isSubjectDone(resolvedLevel, ca, exam, total)
+        const isPending = ca > 0 && exam === 0 && (rawTotal === null || rawTotal === 0)
+
+        if (!subjectMap[key] || total > subjectMap[key].total) {
+          subjectMap[key] = { ca, exam, total, isDone, isPending }
         }
       })
 
-      let completedSubjects = 0
-      let totalMarksObtained = 0
+      const scoredEntries = Object.values(subjectMap)
+      const distinctScoredCount = scoredEntries.length
 
-      Object.values(subjectScoreMap).forEach(({ ca, exam, total }) => {
-        if (ca > 0 && exam > 0) {
-          completedSubjects++
+      let completedCount = 0
+      let totalMarksObtained = 0
+      let pendingTheoryCount = 0
+
+      scoredEntries.forEach(({ total, isDone, isPending }) => {
+        if (isDone) {
+          completedCount++
+          totalMarksObtained += total
+        } else if (total > 0) {
           totalMarksObtained += total
         }
+        if (isPending) {
+          pendingTheoryCount++
+        }
       })
 
-      const avgPercentage = completedSubjects > 0
-        ? Math.round((totalMarksObtained / completedSubjects) * 100) / 100
-        : 0
+      // 6. Dynamic Total Subjects Calculation
+      // If a Playgroup or KG class does 6 or 8 subjects and all are taken, total becomes exactly that!
+      let resolvedTotal = curLevelConfig.defaultTotal
+      if (distinctScoredCount > 0) {
+        if (completedCount === distinctScoredCount && distinctScoredCount >= curLevelConfig.minimumSubjects) {
+          resolvedTotal = distinctScoredCount
+        } else if (distinctScoredCount > curLevelConfig.defaultTotal) {
+          resolvedTotal = distinctScoredCount
+        } else {
+          resolvedTotal = Math.max(distinctScoredCount, curLevelConfig.defaultTotal)
+        }
+      }
+      if (completedCount > resolvedTotal) {
+        resolvedTotal = completedCount
+      }
+
+      const avgPercentage = completedCount > 0
+        ? Math.round((totalMarksObtained / completedCount) * 100) / 100
+        : (distinctScoredCount > 0 && totalMarksObtained > 0
+            ? Math.round((totalMarksObtained / distinctScoredCount) * 100) / 100
+            : 0)
 
       setAcademicStats({
-        termProgress: `${completedSubjects}/${totalSubjects}`,
-        completedSubjects,
-        totalSubjects,
+        termProgress: `${completedCount}/${resolvedTotal}`,
+        completedSubjects: completedCount,
+        totalSubjects: resolvedTotal,
         averagePercentage: avgPercentage,
         marksObtained: totalMarksObtained,
-        totalMarks: totalSubjects * MARKS_PER_SUBJECT,
-        pendingTheoryCount: 0,
+        totalMarks: resolvedTotal * MARKS_PER_SUBJECT,
+        pendingTheoryCount,
       })
     } catch {
-      setAcademicStats(getEmptyStats(totalSubjects))
+      setAcademicStats(getEmptyStats(defaultTotal))
     } finally {
       setLoading(false)
     }
-  }, [pupilId, currentTerm, currentSession, propsAcademicStats, totalSubjects])
+  }, [pupilId, currentTerm, currentSession, propsAcademicStats, activeClass, defaultTotal])
 
   useEffect(() => {
     void fetchStats()
@@ -702,7 +867,7 @@ export function PupilBanner({
     return () => clearInterval(interval)
   }, [])
 
-  // ─── 12 Nigerian language greetings ────────────────────────────────────
+  // ─── Nigerian Language Greetings ───────────────────────────────────────
   const currentHour = currentTime?.getHours() ?? 9
 
   const greetingsList = useMemo(() => {
@@ -763,6 +928,18 @@ export function PupilBanner({
 
   const currentGreeting = greetingsList[greetingIndex] ?? greetingsList[0]
 
+  // ─── Progress & Completion Calculation ─────────────────────────────────
+  const { completedSubjects: completed, totalSubjects, averagePercentage: avg, marksObtained, pendingTheoryCount } = academicStats
+
+  // Completion occurs when pupil hits the level minimum OR completely finishes all offered subjects
+  const isComplete = (completed >= minimumSubjects && completed > 0) || (completed > 0 && completed === totalSubjects)
+
+  const termProgress = isComplete
+    ? 100
+    : totalSubjects > 0
+      ? Math.min(Math.round((completed / totalSubjects) * 100), 99)
+      : 0
+
   // ─── Grade celebration ─────────────────────────────────────────────────
   useEffect(() => {
     const cur = academicStats.averagePercentage
@@ -777,36 +954,23 @@ export function PupilBanner({
     prevAvg.current = cur
   }, [academicStats.averagePercentage])
 
-  // ─── Term complete ─────────────────────────────────────────────────────
+  // ─── Term complete celebration ─────────────────────────────────────────
   useEffect(() => {
-    if (
-      academicStats.completedSubjects >= minimumSubjects &&
-      !hasShownTermCompleteToast.current
-    ) {
+    if (isComplete && completed > 0 && !hasShownTermCompleteToast.current) {
       hasShownTermCompleteToast.current = true
       setShowTermComplete(true)
       toast.success(
-        `🎉 ${academicStats.completedSubjects} subjects complete! Great job!`,
+        `🎉 ${completed} subjects complete! Outstanding performance!`,
         { duration: 8000, position: 'top-center' }
       )
     }
-  }, [academicStats.completedSubjects, minimumSubjects])
-
-  // ─── Welcome toast ─────────────────────────────────────────────────────
-  useEffect(() => {
-    if (!mounted || !firstName || loading) return
-    const t = setTimeout(
-      () => toast.success(`👋 Welcome back, ${firstName}! Ready to shine?`, { duration: 3000, icon: '🎒', position: 'top-center' }),
-      600
-    )
-    return () => clearTimeout(t)
-  }, [mounted, firstName, loading])
+  }, [isComplete, completed])
 
   // ─── Refresh ───────────────────────────────────────────────────────────
   const handleRefresh = () => {
     if ((!onRefresh && !pupilId) || refreshing) return
     setRefreshing(true)
-    toast.loading('🔄 Refreshing…', { duration: 1000 })
+    toast.loading('🔄 Refreshing academic stats…', { duration: 1000 })
     if (onRefresh) {
       onRefresh()
     } else {
@@ -830,7 +994,7 @@ export function PupilBanner({
     }))
   ), [])
 
-  // ─── Computed values ───────────────────────────────────────────────────
+  // ─── Computed banner variables ─────────────────────────────────────────
   const quote = useMemo(
     () => getPersonalizedQuote(currentHour, firstName),
     [firstName, quoteKey, currentHour]
@@ -847,24 +1011,12 @@ export function PupilBanner({
     [currentTime, sessionStart]
   )
 
-  const { completedSubjects: completed, averagePercentage: avg, marksObtained, pendingTheoryCount } = academicStats
-
-  // ✅ Completion is measured against the LEVEL threshold (13 early / 20 primary)
-  const isComplete = completed >= minimumSubjects
-
-  // ✅ Progress hits a full 100% the moment the threshold is reached,
-  //    capped at 99% beforehand so it never shows "100% but not complete".
-  const termProgress = isComplete
-    ? 100
-    : Math.min(Math.round((completed / minimumSubjects) * 100), 99)
-
   const showRemark = avg > 0
   const remarkData = getRemarkData(avg)
   const avatarLetter = firstName.charAt(0).toUpperCase()
+  const displayClass = activeClass || pupilClassProp || ''
 
-  // "Almost there" kicks in at ~70% of the level's completion threshold
-  const almostThreshold = Math.max(1, Math.round(minimumSubjects * 0.7))
-
+  const almostThreshold = Math.max(1, Math.round(totalSubjects * 0.7))
   const encouragement: 'complete' | 'almost' | 'keepgoing' | null = isComplete
     ? 'complete'
     : completed >= almostThreshold
@@ -890,7 +1042,7 @@ export function PupilBanner({
       className={cn(
         'relative overflow-hidden rounded-3xl shadow-2xl mb-8',
         'bg-gradient-to-br from-slate-950 via-slate-900 to-slate-800',
-        className
+        wrapperClassName
       )}
       suppressHydrationWarning
     >
@@ -946,7 +1098,7 @@ export function PupilBanner({
                 </span>
               </TooltipTrigger>
               <TooltipContent side="bottom">
-                <p>⏱️ Session time (persists on reload)</p>
+                <p>⏱️ Active student session time</p>
               </TooltipContent>
             </Tooltip>
           </TooltipProvider>
@@ -1052,12 +1204,12 @@ export function PupilBanner({
               transition={{ delay: 0.55 }}
               className="flex flex-wrap gap-1.5"
             >
-              {pupilClass && <ClassBadge icon={GraduationCap}>{pupilClass}</ClassBadge>}
+              {displayClass && <ClassBadge icon={GraduationCap}>{displayClass}</ClassBadge>}
               {classArm && <ClassBadge icon={Pencil}>{classArm}</ClassBadge>}
               <ClassBadge icon={BookOpen}>{totalSubjects} Subjects</ClassBadge>
               <ClassBadge icon={Target} tone="emerald">{termProgress}% Complete</ClassBadge>
               {pendingTheoryCount > 0 && (
-                <ClassBadge icon={FileText} tone="orange">{pendingTheoryCount} Pending</ClassBadge>
+                <ClassBadge icon={FileText} tone="orange">{pendingTheoryCount} Pending Exam</ClassBadge>
               )}
             </motion.div>
           </div>
@@ -1076,7 +1228,7 @@ export function PupilBanner({
               </span>
             }
             label="Subjects Done"
-            sub={isComplete ? `✅ ${minimumSubjects}+ Complete!` : `${termProgress}% completed`}
+            sub={isComplete ? (completed === totalSubjects ? '✅ All Done!' : `✅ Goal Reached (${completed}/${totalSubjects})`) : `${termProgress}% completed`}
             pulse={isComplete}
           />
 
@@ -1086,7 +1238,7 @@ export function PupilBanner({
             icon={<FileText className="h-4 w-4 text-white" />}
             value={marksObtained > 0 ? marksObtained.toLocaleString() : '—'}
             label="Marks Obtained"
-            sub={marksObtained > 0 ? `from ${completed} subjects` : 'No marks yet'}
+            sub={marksObtained > 0 ? `from ${completed} subject${completed === 1 ? '' : 's'}` : 'No marks yet'}
           />
 
           <StatCard

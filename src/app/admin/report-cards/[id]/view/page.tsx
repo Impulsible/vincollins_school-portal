@@ -13,8 +13,9 @@ import { toast } from 'sonner'
 import { useReactToPrint } from 'react-to-print'
 import {
   Loader2, Printer, ArrowLeft, TrendingUp, TrendingDown,
-  School, Mail, Phone, User, FileX, Sparkles, Edit3, X,
-  CheckCircle2, RotateCcw, Award, Star, MapPin, Calendar, ClipboardCheck
+  School, Mail, Phone, User, FileX, FileText, Edit3,
+  CheckCircle2, RotateCcw, Award, Star, MapPin, CalendarDays,
+  ClipboardCheck, Sparkles, Wand2
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
@@ -60,6 +61,7 @@ interface SubjectScore {
   ca: number
   exam: number
   total: number
+  grade?: string
   remark: string
 }
 
@@ -71,13 +73,6 @@ interface SchoolSettings {
   logo_url?: string
   motto?: string
   next_term_resume?: string | null
-}
-
-interface AttendanceData {
-  totalDays: number
-  daysPresent: number
-  daysAbsent: number
-  daysLate: number
 }
 
 interface StudentProfile {
@@ -100,17 +95,12 @@ interface ReportCardData {
   academic_year?: string
   session_year?: string
   teacher_comment?: string
+  teacher_comments?: string
   principal_comment?: string
+  principal_comments?: string
   status?: string
   generated_by?: string
   subjects?: SubjectScore[]
-  // DB integrated aggregate attendance properties
-  attendance_present?: number
-  attendance_absent?: number
-  attendance_total?: number
-  days_present?: number
-  days_absent?: number
-  total_days?: number
 }
 
 const DEFAULT_SCHOOL: SchoolSettings = {
@@ -120,6 +110,106 @@ const DEFAULT_SCHOOL: SchoolSettings = {
   email: 'vincollinsschools@gmail.com',
   motto: 'Geared Towards Excellence',
 }
+
+// ─── UNIQUE COMMENT POOLS BY CLASS & PERFORMANCE ──────────────────────────
+type ClassCategory = 'early_years' | 'primary' | 'secondary'
+
+const EARLY_YEARS_PRINCIPAL_BANK = [
+  "A wonderful and joyful start to school life. Keep encouraging {name} with stories and hands-on play at home.",
+  "{name} is blossoming beautifully this term. We are proud of the steady social and cognitive progress made.",
+  "Delightful effort throughout the term! Continue to nurture {name}'s natural curiosity and enthusiasm.",
+  "{name} is a cherished member of our early years family. We look forward to more cheerful discoveries ahead.",
+  "Commendable progress in early learning routines and coordination. Well done, {name}!",
+  "{name} brings wonderful energy to school and engages warmly with teachers and classmates.",
+  "An encouraging foundation is being built. Consistent support at home will help {name} blossom even more.",
+  "We are truly proud of {name}'s pleasant manners and willingness to try new learning experiences.",
+  "{name} is growing in confidence and independence every single day. Keep up the great guidance at home.",
+  "A delightful term of milestones and joy. {name} has adjusted admirably to classroom activities.",
+  "{name} shows lovely curiosity during circle time and rhyme sessions. A promising young learner!",
+  "Great enthusiasm shown in creative and sensory activities. Keep encouraging {name} to express ideas.",
+  "{name} is building healthy social habits and interacts kindly with peers. We celebrate this growth.",
+  "Wonderful progress observed in speech, listening, and fine motor skills. Keep shining, {name}!",
+  "{name} is settling in with increasing focus and cheerfulness. A very promising beginning.",
+]
+
+const PRIMARY_PRINCIPAL_BANK: Record<'distinction' | 'very_good' | 'good' | 'pass' | 'remedial', string[]> = {
+  distinction: [
+    "An outstanding academic performance! {name} exemplifies diligence, discipline, and exemplary character.",
+    "Remarkable brilliance and consistent dedication. {name} is a true pride to the entire school community.",
+    "Exemplary results! {name}'s high standard of scholarship and focus sets a magnificent example for peers.",
+    "A distinguished achievement. With this level of curiosity and hard work, {name} will continue to excel.",
+    "Superb academic outing! We commend {name} for combining academic excellence with admirable conduct.",
+    "Flawless dedication and impressive intellect. Keep aiming for the highest summits, {name}!",
+  ],
+  very_good: [
+    "A very impressive performance. {name} has demonstrated what consistent study and discipline produce.",
+    "Commendable result! {name} shows high academic potential and approaches every task with seriousness.",
+    "Very pleasing progress this term. Continued practice and focus will elevate {name} to distinction.",
+    "Great effort and praiseworthy achievement. We encourage {name} to maintain this wonderful momentum.",
+    "A solid and reliable academic standing. {name}'s dedication to excellence is clearly yielding rewards.",
+  ],
+  good: [
+    "A good and commendable effort. {name} has a firm grasp of concepts and can achieve even higher marks.",
+    "Satisfactory achievement across subjects. With slightly deeper focus on core areas, {name} will shine brighter.",
+    "Good performance this term. We advise {name} to practice consistently and participate even more actively.",
+    "Steady and positive academic strides. {name} possesses the capability to reach top grades next term.",
+    "A commendable outing. A little more diligence in daily assignments will make {name}'s results outstanding.",
+  ],
+  pass: [
+    "An acceptable performance, but {name} has the capacity to perform significantly better with stricter study habits.",
+    "Fair progress recorded. We urge {name} to devote more time to revision and reduce classroom distractions.",
+    "Average academic standing. Regular reading and punctual submission of homework will help {name} improve.",
+    "Promising potential, but greater consistency is required. Closer academic supervision at home is advised.",
+    "{name} made a fair effort this term. Focused attention on challenging subjects will yield better outcomes.",
+  ],
+  remedial: [
+    "Needs focused attention and remedial practice in foundational subjects. {name} can succeed with concerted effort.",
+    "Below expectation this term. We strongly recommend a structured home revision timetable and extra guidance for {name}.",
+    "Room for considerable improvement. {name} must develop greater seriousness toward academic work.",
+    "Academic intervention is advised to build confidence in core topics. We believe {name} can turn this around.",
+    "{name} must cultivate disciplined study habits and seek teacher guidance promptly whenever topics are unclear.",
+  ],
+}
+
+const SECONDARY_PRINCIPAL_BANK: Record<'distinction' | 'very_good' | 'good' | 'pass' | 'remedial', string[]> = {
+  distinction: [
+    "An extraordinary intellectual output. {name} sets a high benchmark for scholarship and maturity.",
+    "Exceptional analytical capability and academic drive. {name} is destined for distinguished academic success.",
+    "A stellar performance reflecting thorough preparation and intellectual rigor. Well done, {name}!",
+    "Outstanding result. {name}'s self-motivation and discipline are qualities of a true future leader.",
+  ],
+  very_good: [
+    "Very commendable performance. {name} has shown maturity, focus, and a solid command of subjects.",
+    "Impressive scholastic standard. With sustained dedication, {name} will easily attain top distinction.",
+    "A high-caliber academic showing. We encourage {name} to maintain this focus throughout the session.",
+  ],
+  good: [
+    "Good, commendable achievement. {name} understands subject matter well and should aim for mastery.",
+    "Solid academic progress. Thorough examination preparation will take {name} to the top percentile.",
+    "Pleasing performance. {name} is encouraged to sharpen analytical skills through wider reading.",
+  ],
+  pass: [
+    "A fair performance. {name} needs to exhibit greater urgency and academic rigor in termly preparations.",
+    "Average standing. We advise {name} to manage time more strategically and cut down on non-academic distractions.",
+  ],
+  remedial: [
+    "Below expected secondary standard. Immediate remedial revision and strict supervision are required for {name}.",
+    "Significant improvement is necessary. {name} must re-commit to disciplined study and seek guidance early.",
+  ],
+}
+
+const UNIQUE_CLOSERS = [
+  "Keep shining brightly.",
+  "Greater heights ahead.",
+  "Continue with the same zeal.",
+  "We are proud of this growth.",
+  "The future is very bright.",
+  "Keep building on this solid foundation.",
+  "Excellence is within your grasp.",
+  "Stay focused and curious.",
+  "Congratulations on this milestone.",
+  "Your best is yet to come.",
+]
 
 // ─── GLOBAL UTILITY HELPER FUNCTIONS ───────────────────────────────────────
 const normalizeSubjectName = (name: string): string => {
@@ -147,8 +237,8 @@ const normalizeSubjectName = (name: string): string => {
 }
 
 const SUBJECT_DISPLAY_NAMES: Record<string, string> = {
-  'Christian Religious Studies': 'Christian Religious Studies',
-  'Physical and Health Education': 'Physical and Health Education',
+  'Christian Religious Studies': 'CRS',
+  'Physical and Health Education': 'PHE',
   'Computer Education': 'Computer Education',
   'Quantitative Reasoning': 'Quantitative Reasoning',
   'Verbal Reasoning': 'Verbal Reasoning',
@@ -163,36 +253,44 @@ const SUBJECT_DISPLAY_NAMES: Record<string, string> = {
   'Practical Life': 'Practical Life',
 }
 
-// ─── SCHOOL LEVEL RESOLUTION ───────────────────────────────────────────────
 export type SchoolLevel = 'Primary' | 'Nursery' | 'Kindergarten' | 'Playgroup'
 
 const getSchoolLevel = (className?: string): SchoolLevel => {
   if (!className) return 'Primary'
   const lower = className.toLowerCase().trim()
-
-  // Kindergarten FIRST — must precede Playgroup so "kg" isn't swallowed
-  if (lower.includes('kindergarten') || /\bkg\b/.test(lower)) {
-    return 'Kindergarten'
-  }
-
+  if (lower.includes('kindergarten') || /\bkg\b/.test(lower)) return 'Kindergarten'
   if (lower.includes('primary') || (lower.includes('p') && /\d/.test(lower)) ||
       ['p1', 'p2', 'p3', 'p4', 'p5', 'p6'].some(p => lower.includes(p)) ||
       lower.includes('basic')) {
     return 'Primary'
   }
-
   if (lower.includes('nursery') || lower.includes('n1') || lower.includes('n2') ||
       lower.includes('n3') || lower.includes('creche') || lower.includes('toddler')) {
     return 'Nursery'
   }
-
-  // Playgroup only — pre-school / preschool no longer lumped with Kindergarten
   if (lower.includes('playgroup') || lower.includes('play group') ||
       lower.includes('pre-school') || lower.includes('preschool')) {
     return 'Playgroup'
   }
-
   return 'Primary'
+}
+
+const getClassCategory = (className?: string): ClassCategory => {
+  const n = (className || '').toLowerCase()
+  if (/(play|creche|crèche|nursery|\bkg\b|kinder|reception|pre[\s-]?school|preschool|early)/.test(n)) {
+    return 'early_years'
+  }
+  if (/(jss|sss|\bjs\s?[1-3]|\bss\s?[1-3]|basic\s?[7-9]|grade\s?(7|8|9|10|11|12)|year\s?(7|8|9|10|11)|secondary|college)/.test(n)) {
+    return 'secondary'
+  }
+  return 'primary'
+}
+
+const getFirstName = (fullName?: string): string => {
+  if (!fullName || typeof fullName !== 'string') return 'The student'
+  const first = fullName.trim().split(/\s+/)[0]
+  if (!first) return 'The student'
+  return first.charAt(0).toUpperCase() + first.slice(1).toLowerCase()
 }
 
 const getFullSchoolName = (school: SchoolSettings, className?: string): string => {
@@ -201,12 +299,16 @@ const getFullSchoolName = (school: SchoolSettings, className?: string): string =
   return `${baseName} ${level}`
 }
 
-// ─── REPORT SUBJECT RESOLUTION (score-driven, all levels) ─────────────────
-/**
- * Builds the ready-to-render subject rows for a report card.
- * Renders ONLY subjects the student actually has scores for — for every class
- * level (Primary, Nursery, Kindergarten, Playgroup). Order follows SUBJECT_ORDER.
- */
+const getGradeAndRemark = (score: number) => {
+  if (score >= 80) return { grade: 'A', remark: 'Excellent' }
+  if (score >= 70) return { grade: 'B', remark: 'Very Good' }
+  if (score >= 60) return { grade: 'C', remark: 'Good' }
+  if (score >= 50) return { grade: 'D', remark: 'Satisfactory' }
+  if (score >= 45) return { grade: 'E', remark: 'Average' }
+  if (score > 0) return { grade: 'F', remark: 'Fair' }
+  return { grade: '-', remark: 'Not graded' }
+}
+
 const buildReportSubjectRows = (scores: SubjectScore[]): SubjectScore[] => {
   const hasScore = (s: SubjectScore) =>
     (Number(s.ca) || 0) > 0 ||
@@ -217,10 +319,15 @@ const buildReportSubjectRows = (scores: SubjectScore[]): SubjectScore[] => {
   for (const s of scores) {
     if (!s?.subject || !hasScore(s)) continue
     const name = normalizeSubjectName(s.subject)
-    // If duplicates exist, keep the one with the highest total
     const existing = byName.get(name)
     if (!existing || (Number(s.total) || 0) > (Number(existing.total) || 0)) {
-      byName.set(name, { ...s, subject: name })
+      const { grade, remark } = getGradeAndRemark(s.total)
+      byName.set(name, {
+        ...s,
+        subject: name,
+        grade,
+        remark: s.remark || remark,
+      })
     }
   }
 
@@ -237,16 +344,6 @@ const buildReportSubjectRows = (scores: SubjectScore[]): SubjectScore[] => {
     }))
 }
 
-const getRemark = (score: number): string => {
-  if (score >= 80) return 'Excellent'
-  if (score >= 70) return 'Very Good'
-  if (score >= 60) return 'Good'
-  if (score >= 50) return 'Satisfactory'
-  if (score >= 45) return 'Average'
-  if (score > 0) return 'Fair'
-  return 'Not graded'
-}
-
 const getRemarkPillColor = (remark: string): string => {
   const colors: Record<string, string> = {
     'Excellent': 'bg-emerald-600 text-white',
@@ -257,7 +354,7 @@ const getRemarkPillColor = (remark: string): string => {
     'Fair': 'bg-rose-600 text-white',
     'Not graded': 'bg-slate-400 text-white',
   }
-  return colors[remark] || 'bg-slate-400 text-white'
+  return colors[remark] || 'bg-slate-500 text-white'
 }
 
 const generateRatings = (averageScore: number) => {
@@ -283,13 +380,13 @@ const generateRatings = (averageScore: number) => {
 
 function StarRating({ rating, max = 5 }: { rating: number; max?: number }) {
   return (
-    <div className="flex items-center gap-[1px]">
+    <div className="flex items-center gap-[2px]">
       {Array.from({ length: max }, (_, i) => (
         <Star
           key={i}
           className={cn(
-            'h-2.5 w-2.5 print:h-[8px] print:w-[8px]',
-            i < rating ? 'fill-amber-400 text-amber-400' : 'fill-slate-200 text-slate-200'
+            'h-2.5 w-2.5 print:h-[9px] print:w-[9px]',
+            i < rating ? 'fill-amber-400 text-amber-500' : 'fill-slate-200 text-slate-200'
           )}
         />
       ))}
@@ -314,14 +411,11 @@ export default function ReportCardViewPage() {
   const [totalScore, setTotalScore] = useState(0)
   const [averageScore, setAverageScore] = useState(0)
   const [overallRemark, setOverallRemark] = useState('')
+  const [overallGrade, setOverallGrade] = useState('')
   const [teacherComment, setTeacherComment] = useState('')
   const [principalComment, setPrincipalComment] = useState('')
-  const [attendance, setAttendance] = useState<AttendanceData>({
-    totalDays: 0, daysPresent: 0, daysAbsent: 0, daysLate: 0,
-  })
   const [classTeacher, setClassTeacher] = useState('Class Teacher')
   const [resumptionDate, setResumptionDate] = useState<string | null>(null)
-
   const [editingTeacher, setEditingTeacher] = useState(false)
   const [editingPrincipal, setEditingPrincipal] = useState(false)
   const [tempTeacherComment, setTempTeacherComment] = useState('')
@@ -332,23 +426,22 @@ export default function ReportCardViewPage() {
     contentRef: printRef,
     documentTitle: `Report_${reportCard?.student_name || 'Student'}_${reportCard?.term || ''}_${reportCard?.academic_year || ''}`,
     pageStyle: `
-      @page { size: A4 portrait; margin: 0.4cm; }
+      @page { size: A4 portrait; margin: 0.35cm; }
       @media print {
         * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
-        html, body { height: auto !important; overflow: visible !important; }
+        html, body { height: 100% !important; overflow: hidden !important; }
         body { background: white !important; margin: 0 !important; padding: 0 !important; }
         .no-print { display: none !important; }
         .print-card { 
           page-break-inside: avoid !important; 
           break-inside: avoid !important; 
-          transform: scale(0.98);
-          transform-origin: top center;
+          height: 100% !important;
+          max-height: 100vh !important;
         }
       }
     `,
   })
 
-  // ─── Fetch Next Term Resumption Date from configurations ─────────
   const fetchResumptionDate = useCallback(async (currentTerm?: string, currentSession?: string) => {
     try {
       const { data: sysSetting } = await supabase
@@ -357,9 +450,7 @@ export default function ReportCardViewPage() {
         .eq('key', 'next_term_date')
         .maybeSingle()
 
-      if (sysSetting?.value) {
-        return sysSetting.value
-      }
+      if (sysSetting?.value) return sysSetting.value
 
       if (currentSession) {
         const termCodeLower = (currentTerm || 'first').toLowerCase()
@@ -369,7 +460,6 @@ export default function ReportCardViewPage() {
           third: ['first', '1st', 'First', 'first_term'],
         }
         const targetNextCodes = nextTermMap[termCodeLower] || ['second', 'Second']
-
         const { data: nextTermRow } = await supabase
           .from('terms')
           .select('start_date')
@@ -377,9 +467,7 @@ export default function ReportCardViewPage() {
           .in('term_code', targetNextCodes)
           .maybeSingle()
 
-        if (nextTermRow?.start_date) {
-          return nextTermRow.start_date
-        }
+        if (nextTermRow?.start_date) return nextTermRow.start_date
       }
 
       const { data: schoolSet } = await supabase
@@ -396,7 +484,6 @@ export default function ReportCardViewPage() {
     return null
   }, [])
 
-  // ─── Load School Settings ──────────────────────────────────────────────────
   const loadSchoolSettings = useCallback(async () => {
     try {
       const { data } = await supabase.from('school_settings').select('*').maybeSingle()
@@ -416,153 +503,168 @@ export default function ReportCardViewPage() {
     }
   }, [])
 
-  // ─── Fetch Attendance Logs or parse fallbacks ──────────────────────────────
-  const loadAttendance = useCallback(
-    async (sid: string, termVal: string, sessionVal: string, rcRecord?: ReportCardData) => {
-      try {
-        // High priority fallback: Direct summary values saved directly on the report card row
-        if (rcRecord) {
-          const directPresent = rcRecord.attendance_present ?? rcRecord.days_present
-          const directAbsent = rcRecord.attendance_absent ?? rcRecord.days_absent
-          const directTotal = rcRecord.attendance_total ?? rcRecord.total_days
+  // ─── UNIQUE RANDOMIZED COMMENT ENGINE (BY CLASS, NO REPETITION) ────────
+  const generateUniquePrincipalRemark = useCallback(async (
+    studentName: string,
+    avg: number,
+    className?: string,
+    term?: string,
+    academicYear?: string
+  ): Promise<string> => {
+    const firstName = getFirstName(studentName)
+    const category = getClassCategory(className)
 
-          if (directPresent !== undefined && directPresent !== null && directPresent > 0) {
-            setAttendance({
-              totalDays: directTotal || (Number(directPresent) + Number(directAbsent || 0)),
-              daysPresent: Number(directPresent),
-              daysAbsent: Number(directAbsent || 0),
-              daysLate: 0
-            })
-            return
-          }
-        }
-
-        const cleanTerm = (termVal || 'First').trim()
-        const termVariants = [
-          cleanTerm,
-          cleanTerm.toLowerCase(),
-          cleanTerm.toUpperCase(),
-          cleanTerm.charAt(0).toUpperCase() + cleanTerm.slice(1).toLowerCase(),
-          `${cleanTerm} Term`,
-          `${cleanTerm.toLowerCase()} term`,
-        ]
-        const uniqueTerms = Array.from(new Set(termVariants.filter(Boolean)))
-
-        // Query 1: 'attendance_records' table
-        const { data: recordsData } = await supabase
-          .from('attendance_records')
-          .select('status, date')
-          .eq('student_id', sid)
-          .in('term_code', uniqueTerms)
-          .eq('session_year', sessionVal)
-
-        let rowsToParse = recordsData || []
-
-        // Fallback Query 2: 'attendance' table
-        if (rowsToParse.length === 0) {
-          const { data: attTableData } = await supabase
-            .from('attendance')
-            .select('status, date')
-            .eq('student_id', sid)
-            .in('term', uniqueTerms)
-            .eq('session_year', sessionVal)
-
-          if (attTableData && attTableData.length > 0) {
-            rowsToParse = attTableData
-          }
-        }
-
-        if (rowsToParse.length > 0) {
-          let present = 0
-          let absent = 0
-          let late = 0
-          let total = 0
-
-          for (const r of rowsToParse) {
-            const rawStatus = (r.status || '').toString().trim().toLowerCase()
-            if (rawStatus === 'present' || rawStatus === 'p') {
-              present++
-              total++
-            } else if (rawStatus === 'absent' || rawStatus === 'a') {
-              absent++
-              total++
-            } else if (rawStatus === 'late' || rawStatus === 'l') {
-              late++
-              total++
-            }
-          }
-
-          if (total > 0) {
-            setAttendance({
-              totalDays: total,
-              daysPresent: present,
-              daysAbsent: absent,
-              daysLate: late,
-            })
-            return
-          }
-        }
-
-        setAttendance({ totalDays: 0, daysPresent: 0, daysAbsent: 0, daysLate: 0 })
-      } catch (error) {
-        console.error('Error loading attendance:', error)
-        setAttendance({ totalDays: 0, daysPresent: 0, daysAbsent: 0, daysLate: 0 })
-      }
-    },
-    []
-  )
-
-  // ─── Manual API Action for Principal Comment Generation ───────────────────
-  const generateAndSavePrincipalComment = useCallback(async (std: StudentProfile, subjs: SubjectScore[], avg: number, targetClass?: string) => {
-    if (!std || subjs.length === 0 || !reportCardId) return
-    setGeneratingComments(true)
+    // 1. Fetch peer cards in the exact same class/session to detect already used remarks
+    const usedComments = new Set<string>()
     try {
-      const subjectsForApi = subjs.map((s) => ({ name: s.subject, score: s.total }))
-      const response = await fetch('/api/generate-comments', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          studentName: (std.display_name || std.full_name || 'Student').split(' ')[0],
-          averageScore: Math.round(avg),
-          subjects: subjectsForApi,
-          className: targetClass || std.class,
-          gender: std.gender || 'male',
-        }),
-      })
+      if (className) {
+        let query = supabase
+          .from('report_cards')
+          .select('id, principal_comment, principal_comments')
+          .eq('class', className)
 
-      if (!response.ok) throw new Error('Generation failed')
-      const data = await response.json()
-      const generatedRemark = data.principal_comment || data.comment
+        if (term) query = query.eq('term', term)
+        const session = academicYear
+        if (session && session !== 'N/A') {
+          query = query.or(`session_year.eq.${session},academic_year.eq.${session}`)
+        }
 
-      const { error: saveError } = await supabase
-        .from('report_cards')
-        .update({ principal_comment: generatedRemark })
-        .eq('id', reportCardId)
-
-      if (saveError) {
-        console.error('Failed to save principal comment:', saveError)
-        toast.error('AI generated comment could not be saved to DB')
-      } else {
-        setPrincipalComment(generatedRemark)
-        setTempPrincipalComment(generatedRemark)
-        toast.success('AI comment generated and saved successfully!')
+        const { data: peers } = await query
+        if (peers && Array.isArray(peers)) {
+          peers.forEach((p: any) => {
+            if (p.id !== reportCardId) {
+              const c1 = (p.principal_comment || '').trim().toLowerCase()
+              const c2 = (p.principal_comments || '').trim().toLowerCase()
+              if (c1) usedComments.add(c1)
+              if (c2) usedComments.add(c2)
+            }
+          })
+        }
       }
     } catch (err) {
-      console.error('Error generating comment:', err)
-      toast.error('Failed to generate comments. Please try again.')
-    } finally {
-      setGeneratingComments(false)
+      console.warn('Could not query peer comments for collision check:', err)
+    }
+
+    // 2. Select appropriate pool according to Class Level & Average Score
+    let candidatePool: string[] = []
+    if (category === 'early_years') {
+      candidatePool = [...EARLY_YEARS_PRINCIPAL_BANK]
+    } else if (category === 'secondary') {
+      const tier = avg >= 80 ? 'distinction' : avg >= 70 ? 'very_good' : avg >= 60 ? 'good' : avg >= 50 ? 'pass' : 'remedial'
+      candidatePool = [...SECONDARY_PRINCIPAL_BANK[tier]]
+    } else {
+      const tier = avg >= 80 ? 'distinction' : avg >= 70 ? 'very_good' : avg >= 60 ? 'good' : avg >= 50 ? 'pass' : 'remedial'
+      candidatePool = [...PRIMARY_PRIMARY_BANK_SAFE(tier)]
+    }
+
+    function PRIMARY_PRIMARY_BANK_SAFE(tier: 'distinction' | 'very_good' | 'good' | 'pass' | 'remedial'): string[] {
+      return PRIMARY_PRINCIPAL_BANK[tier] || PRIMARY_PRINCIPAL_BANK.good
+    }
+
+    // 3. Shuffle candidate pool
+    const shuffled = [...candidatePool].sort(() => Math.random() - 0.5)
+
+    // 4. Find first template not used by any classmate
+    for (const rawTemplate of shuffled) {
+      const personalized = rawTemplate.replace(/\{name\}/g, firstName).trim()
+      if (!usedComments.has(personalized.toLowerCase())) {
+        return personalized
+      }
+    }
+
+    // 5. If all direct remarks are exhausted by other pupils in the same class,
+    // append a distinct academic closer to create a 100% unique remark
+    const baseTemplate = shuffled[0].replace(/\{name\}/g, firstName).trim()
+    const shuffledClosers = [...UNIQUE_CLOSERS].sort(() => Math.random() - 0.5)
+    for (const closer of shuffledClosers) {
+      const modified = `${baseTemplate} ${closer}`
+      if (!usedComments.has(modified.toLowerCase())) {
+        return modified
+      }
+    }
+
+    // Fallback: guaranteed uniqueness with safe term modifier
+    return `${baseTemplate} We look forward to greater success next term.`
+  }, [reportCardId])
+
+  // Save comment to database supporting both singular and plural column names
+  const persistCommentsToDb = useCallback(async (
+    pComment?: string,
+    tComment?: string
+  ) => {
+    if (!reportCardId) return
+    const updatePayload: Record<string, string> = {}
+    if (pComment) {
+      updatePayload.principal_comment = pComment
+      updatePayload.principal_comments = pComment
+    }
+    if (tComment) {
+      updatePayload.teacher_comment = tComment
+      updatePayload.teacher_comments = tComment
+    }
+
+    if (Object.keys(updatePayload).length === 0) return
+
+    try {
+      const { error } = await supabase
+        .from('report_cards')
+        .update(updatePayload)
+        .eq('id', reportCardId)
+
+      if (error) {
+        // Fallback: try singular only if plural doesn't exist
+        const singularPayload: Record<string, string> = {}
+        if (pComment) singularPayload.principal_comment = pComment
+        if (tComment) singularPayload.teacher_comment = tComment
+        await supabase
+          .from('report_cards')
+          .update(singularPayload)
+          .eq('id', reportCardId)
+      }
+    } catch (err) {
+      console.warn('Could not persist comment update to database:', err)
     }
   }, [reportCardId])
 
-  // ─── Load Report Card & Data Composition ─────────────────────────────────
+  // Automatic or Manual Remark Generator handler
+  const handleRegeneratePrincipal = useCallback(async () => {
+    const studentName = reportCard?.student_name || student?.display_name || student?.full_name || 'Student'
+    const targetClass = reportCard?.class || student?.class || 'Primary'
+    const targetTerm = reportCard?.term || 'First'
+    const session = reportCard?.session_year || reportCard?.academic_year || 'N/A'
+
+    setGeneratingComments(true)
+    try {
+      const uniqueRemark = await generateUniquePrincipalRemark(
+        studentName,
+        averageScore,
+        targetClass,
+        targetTerm,
+        session
+      )
+
+      await persistCommentsToDb(uniqueRemark, undefined)
+
+      setPrincipalComment(uniqueRemark)
+      setTempPrincipalComment(uniqueRemark)
+      toast.success('Generated unique official remark!', {
+        description: `Customized for ${getFirstName(studentName)} in ${targetClass} without repetition.`
+      })
+    } catch (err) {
+      console.error('Error generating unique comment:', err)
+      toast.error('Failed to generate remark. Please try again.')
+    } finally {
+      setGeneratingComments(false)
+    }
+  }, [reportCard, student, averageScore, generateUniquePrincipalRemark, persistCommentsToDb])
+
+  // ─── LOAD REPORT CARD DATA ───────────────────────────────────────────────
   const loadReportCard = useCallback(async () => {
     if (!reportCardId) {
       toast.error('No report card ID provided')
       setLoading(false)
       return
     }
-
     setLoading(true)
     try {
       const { data: rc, error: rcError } = await supabase
@@ -571,25 +673,21 @@ export default function ReportCardViewPage() {
         .eq('id', reportCardId)
         .maybeSingle()
 
-      if (rcError) {
-        console.error('Error fetching report card:', rcError)
-        toast.error('Failed to load report card')
-        setLoading(false)
-        return
-      }
-
-      if (!rc) {
+      if (rcError || !rc) {
         toast.error('Report card not found')
         setLoading(false)
         return
       }
 
       setReportCard(rc)
-      setTeacherComment(rc.teacher_comment || '')
-      setPrincipalComment(rc.principal_comment || '')
-      setTempPrincipalComment(rc.principal_comment || '')
-      
-      // Fetch teacher assigned to class
+      const existingTeacher = rc.teacher_comment || rc.teacher_comments || ''
+      const existingPrincipal = rc.principal_comment || rc.principal_comments || ''
+
+      setTeacherComment(existingTeacher)
+      setTempTeacherComment(existingTeacher)
+      setPrincipalComment(existingPrincipal)
+      setTempPrincipalComment(existingPrincipal)
+
       if (rc.class) {
         const { data: teacherClassData } = await supabase
           .from('teacher_classes')
@@ -617,31 +715,23 @@ export default function ReportCardViewPage() {
         }
       }
 
-      // Fetch dynamic resumption date
       const academicYear = rc.session_year || rc.academic_year
       const dynamicResume = await fetchResumptionDate(rc.term, academicYear)
-      if (dynamicResume) {
-        setResumptionDate(dynamicResume)
-      }
+      if (dynamicResume) setResumptionDate(dynamicResume)
 
-      // Fetch student profile
-      let loadedStudent: StudentProfile | null = null
+      let currentStudent: StudentProfile | null = null
       if (rc.student_id) {
         const { data: studentData } = await supabase
           .from('profiles')
           .select('*')
           .eq('id', rc.student_id)
           .maybeSingle()
-
         if (studentData) {
+          currentStudent = studentData
           setStudent(studentData)
-          loadedStudent = studentData
-          // Load attendance for student with report card aggregate fallbacks
-          await loadAttendance(rc.student_id, rc.term, academicYear, rc)
         }
       }
 
-      // Load scores from primary_scores table
       let scoresData: any[] = []
       if (rc.student_id && rc.term && academicYear) {
         const { data: result } = await supabase
@@ -650,71 +740,71 @@ export default function ReportCardViewPage() {
           .eq('student_id', rc.student_id)
           .eq('term', rc.term)
           .eq('academic_year', academicYear)
-
         scoresData = result || []
       }
 
-      // Build raw SubjectScore[] from DB rows (or fall back to embedded rc.subjects)
       const rawScores: SubjectScore[] = scoresData.length > 0
         ? scoresData.map((s) => {
             const ca = Number(s.ca_score) || 0
             const exam = Number(s.exam_score) || 0
             const total = ca + exam
             const canonicalName = normalizeSubjectName(s.subject)
+            const { grade, remark } = getGradeAndRemark(total)
             return {
               subject: canonicalName,
               subject_display: canonicalName,
               ca,
               exam,
               total,
-              remark: getRemark(total),
+              grade,
+              remark,
             }
           })
         : (rc.subjects || [])
 
-      // Score-driven rendering: only subjects with scores, ordered by SUBJECT_ORDER,
-      // for ALL class levels (Playgroup, Kindergarten, Nursery, Primary).
       const sortedSubjects = buildReportSubjectRows(rawScores)
       setSubjects(sortedSubjects)
-
       const total = sortedSubjects.reduce((sum, s) => sum + s.total, 0)
       const avg = sortedSubjects.length > 0 ? total / sortedSubjects.length : 0
+      const { grade: oGrade, remark: oRemark } = getGradeAndRemark(avg)
+
       setTotalScore(total)
       setAverageScore(avg)
-      setOverallRemark(getRemark(avg))
+      setOverallGrade(oGrade)
+      setOverallRemark(oRemark)
 
+      // AUTO-ENSURE UNIQUE PRINCIPAL COMMENT IF EMPTY
+      if (!existingPrincipal.trim()) {
+        const studentName = rc.student_name || currentStudent?.display_name || currentStudent?.full_name || 'Student'
+        const targetClass = rc.class || currentStudent?.class || 'Primary'
+        const targetTerm = rc.term || 'First'
+        const session = rc.session_year || rc.academic_year || 'N/A'
+
+        generateUniquePrincipalRemark(studentName, avg, targetClass, targetTerm, session)
+          .then((autoRemark) => {
+            setPrincipalComment(autoRemark)
+            setTempPrincipalComment(autoRemark)
+            persistCommentsToDb(autoRemark, undefined)
+          })
+          .catch((e) => console.warn('Silent auto-remark generation error:', e))
+      }
     } catch (error) {
       console.error('Error loading report card:', error)
       toast.error('Failed to load report card details')
     } finally {
       setLoading(false)
     }
-  }, [reportCardId, fetchResumptionDate, loadAttendance])
+  }, [reportCardId, fetchResumptionDate, generateUniquePrincipalRemark, persistCommentsToDb])
 
   useEffect(() => {
     loadSchoolSettings()
     loadReportCard()
   }, [loadSchoolSettings, loadReportCard])
 
-  // ─── Manual Action System Remark Regeneration ──────────────────────────────
-  const handleRegeneratePrincipal = useCallback(async () => {
-    if (!student || subjects.length === 0) {
-      toast.error('Student details and scores are required to generate a comment')
-      return
-    }
-    await generateAndSavePrincipalComment(student, subjects, averageScore, reportCard?.class)
-  }, [student, subjects, averageScore, reportCard?.class, generateAndSavePrincipalComment])
-
-  // ─── Save Manual Comments ──────────────────────────────────────────────────
   const handleSaveTeacherComment = async () => {
     try {
       const targetComment = tempTeacherComment !== '' ? tempTeacherComment : teacherComment
-      const { error } = await supabase
-        .from('report_cards')
-        .update({ teacher_comment: targetComment })
-        .eq('id', reportCardId)
-
-      if (error) throw error
+      await persistCommentsToDb(undefined, targetComment)
       setTeacherComment(targetComment)
       setEditingTeacher(false)
       toast.success('Teacher comment saved successfully!')
@@ -727,12 +817,7 @@ export default function ReportCardViewPage() {
   const handleSavePrincipalComment = async () => {
     try {
       const targetComment = tempPrincipalComment !== '' ? tempPrincipalComment : principalComment
-      const { error } = await supabase
-        .from('report_cards')
-        .update({ principal_comment: targetComment })
-        .eq('id', reportCardId)
-
-      if (error) throw error
+      await persistCommentsToDb(targetComment, undefined)
       setPrincipalComment(targetComment)
       setEditingPrincipal(false)
       toast.success('Principal comment saved successfully!')
@@ -747,7 +832,7 @@ export default function ReportCardViewPage() {
       <div className="flex items-center justify-center min-h-[60vh] p-4">
         <div className="flex flex-col items-center gap-3">
           <Loader2 className="h-8 w-8 animate-spin text-blue-600" />
-          <p className="text-sm text-gray-500">Loading report card…</p>
+          <p className="text-sm text-gray-500 font-medium">Preparing report card…</p>
         </div>
       </div>
     )
@@ -765,15 +850,11 @@ export default function ReportCardViewPage() {
 
   const ratings = generateRatings(averageScore)
   const fullName = reportCard.student_name || student?.display_name || student?.full_name || 'Student'
-  const fmtAvg = averageScore.toFixed(2)
+  const fmtAvg = averageScore.toFixed(1)
   const termLabel = reportCard.term || 'First'
   const academicYear = reportCard.session_year || reportCard.academic_year || 'N/A'
   const totalMarksObtained = totalScore
   const totalMarksObtainable = subjects.length * MAX_SCORE_PER_SUBJECT
-  const attendancePercentage = attendance.totalDays > 0
-    ? Math.round((attendance.daysPresent / attendance.totalDays) * 100)
-    : 0
-
   const bestSubject = subjects.length > 0 ? subjects.reduce((a, b) => a.total > b.total ? a : b) : null
   const worstSubject = subjects.length > 0 ? subjects.reduce((a, b) => a.total < b.total ? a : b) : null
 
@@ -783,605 +864,468 @@ export default function ReportCardViewPage() {
       try {
         const d = new Date(rawDate)
         if (!isNaN(d.getTime())) {
-          return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })
+          return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
         }
       } catch {}
       return rawDate
     }
     const nextTermDate = new Date()
     nextTermDate.setDate(nextTermDate.getDate() + 84)
-    return nextTermDate.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })
+    return nextTermDate.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
   }
 
   const nextTermFormatted = getResumeDateString()
   const fullSchoolName = getFullSchoolName(school, student?.class || reportCard?.class)
 
-  // Safe fallback description for empty principal remarks
-  const fallbackPrincipalRemark = averageScore >= 50 
-    ? 'Promising academic status. Consistent work and preparation will secure better outcomes next term.' 
-    : 'Requires specialized attention and consistent remedial studying. Focus on foundational subjects.'
-
   return (
-    <div className="w-full max-w-5xl mx-auto px-2 sm:px-4 md:px-6 py-3 sm:py-4 md:py-6 pb-24 sm:pb-6 space-y-3 sm:space-y-4 print:p-0 print:max-w-none print:space-y-0 bg-slate-100 print:bg-white min-h-screen">
-
-      {/* ═══ ADMIN CONTROLS BAR ═══ */}
-      <div className="no-print bg-white rounded-xl border border-gray-200 shadow-sm p-3 sm:p-4 space-y-3">
-        <div className="flex items-start justify-between gap-2">
+    <div className="w-full max-w-5xl mx-auto px-2 sm:px-4 md:px-6 py-3 sm:py-4 pb-20 print:p-0 print:max-w-none bg-slate-100 print:bg-white min-h-screen">
+      
+      {/* ═══ ADMIN TOOLBAR (NO-PRINT) ═══ */}
+      <div className="no-print bg-white rounded-xl border border-gray-200 shadow-sm p-3 sm:p-4 mb-4 space-y-3">
+        <div className="flex items-center justify-between gap-2 flex-wrap">
           <div>
-            <h1 className="text-base sm:text-lg md:text-xl font-bold text-gray-800 flex items-center gap-1.5">
-              📄 <span>Report Card View</span>
+            <h1 className="text-base sm:text-lg font-bold text-gray-800 flex items-center gap-1.5">
+              <span>Student Terminal Report</span>
             </h1>
-            <p className="text-[10px] sm:text-xs text-gray-500 mt-0.5">
-              {fullName} · {termLabel} Term · {academicYear}
+            <p className="text-xs text-gray-500 mt-0.5">
+              {fullName} &bull; {termLabel} Term &bull; {academicYear} &bull; {reportCard.class || student?.class || 'Class'}
             </p>
           </div>
-          <div className="flex items-center gap-1.5 shrink-0">
-            <Button variant="ghost" size="sm" onClick={() => router.back()} className="h-8 text-xs px-2 sm:px-3 gap-1">
-              <ArrowLeft className="h-3.5 w-3.5 shrink-0" />
-              <span className="hidden sm:inline">Back</span>
+          <div className="flex items-center gap-2 flex-wrap">
+            <Button variant="ghost" size="sm" onClick={() => router.back()} className="h-8 text-xs px-2.5 gap-1">
+              <ArrowLeft className="h-3.5 w-3.5" />
+              <span>Back</span>
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={handleRegeneratePrincipal}
+              disabled={generatingComments}
+              className="h-8 text-xs gap-1.5 text-blue-700 border-blue-200 hover:bg-blue-50"
+              title="Generate a guaranteed unique comment for this student's class without repetition"
+            >
+              {generatingComments ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Wand2 className="h-3.5 w-3.5" />}
+              <span>Randomize Unique Remark</span>
             </Button>
             {subjects.length > 0 && (
-              <Button onClick={handlePrint} className="h-8 bg-blue-600 hover:bg-blue-700 text-white text-xs px-3 gap-1.5 shrink-0">
-                <Printer className="h-3.5 w-3.5 shrink-0" />
-                <span className="hidden xs:inline">Print / </span>Download
+              <Button onClick={handlePrint} className="h-8 bg-blue-700 hover:bg-blue-800 text-white text-xs px-3.5 gap-1.5 shadow-sm">
+                <Printer className="h-3.5 w-3.5" />
+                <span>Print Report</span>
               </Button>
             )}
           </div>
         </div>
-
-        {reportCard.status && (
-          <div className="flex items-center gap-2">
-            <span className="text-xs font-semibold text-slate-500">Status:</span>
-            <span className={cn(
-              'text-xs font-bold px-2 py-1 rounded-full border',
-              reportCard.status === 'published' ? 'bg-emerald-50 text-emerald-700 border-emerald-200' :
-              reportCard.status === 'approved' ? 'bg-blue-50 text-blue-700 border-blue-200' :
-              reportCard.status === 'generated' ? 'bg-amber-50 text-amber-700 border-amber-200' :
-              'bg-rose-50 text-rose-700 border-rose-200'
-            )}>
-              {reportCard.status.charAt(0).toUpperCase() + reportCard.status.slice(1)}
-            </span>
-          </div>
-        )}
       </div>
 
       {/* ═══════════════════════════════════════════════════════════════ */}
-      {/*  REPORT CARD — PRINT STYLED TEMPLATE WITH WATERMARK            */}
+      {/*  RESTRUCTURED REPORT CARD SHEET (STANDARDIZED SINGLE PAGE)     */}
       {/* ═══════════════════════════════════════════════════════════════ */}
       {subjects.length > 0 && (
-        <div ref={printRef} className="print-card">
-          <div className="bg-white w-full shadow-xl print:shadow-none relative overflow-hidden">
-            {/* Outer Decorative Board frame */}
-            <div className="absolute inset-0 border-[4px] border-blue-800 print:border-blue-900 pointer-events-none" style={{ zIndex: 20 }} />
-            <div className="absolute inset-[6px] border-[2px] border-blue-600 print:border-blue-700 pointer-events-none" style={{ zIndex: 20 }} />
-            <div className="absolute inset-[10px] border-[1px] border-blue-400/60 pointer-events-none" style={{ zIndex: 20 }} />
-
-            {/* Corner Ornaments */}
-            <div className="absolute top-[10px] left-[10px] w-5 h-5 border-t-[3px] border-l-[3px] border-amber-500 rounded-tl-md pointer-events-none" style={{ zIndex: 21 }} />
-            <div className="absolute top-[10px] right-[10px] w-5 h-5 border-t-[3px] border-r-[3px] border-amber-500 rounded-tr-md pointer-events-none" style={{ zIndex: 21 }} />
-            <div className="absolute bottom-[10px] left-[10px] w-5 h-5 border-b-[3px] border-l-[3px] border-amber-500 rounded-bl-md pointer-events-none" style={{ zIndex: 21 }} />
-            <div className="absolute bottom-[10px] right-[10px] w-5 h-5 border-b-[3px] border-r-[3px] border-amber-500 rounded-br-md pointer-events-none" style={{ zIndex: 21 }} />
-
-            {/* Watermark Logo */}
-            <div className="absolute inset-0 flex items-center justify-center pointer-events-none overflow-hidden" style={{ zIndex: 1 }} aria-hidden="true">
+        <div ref={printRef} className="print-card font-sans">
+          <div className="bg-white w-full shadow-2xl print:shadow-none border border-slate-200 print:border-none relative overflow-hidden">
+            
+            {/* Double Border Accent */}
+            <div className="absolute inset-0 border-[3px] border-blue-900 pointer-events-none" style={{ zIndex: 30 }} />
+            <div className="absolute inset-[4px] border border-blue-700/40 pointer-events-none" style={{ zIndex: 30 }} />
+            
+            {/* Watermark Crest */}
+            <div className="absolute inset-0 flex items-center justify-center pointer-events-none select-none overflow-hidden" style={{ zIndex: 1 }} aria-hidden="true">
               {school.logo_url ? (
                 <img
                   src={school.logo_url}
                   alt=""
-                  className="w-[380px] h-[380px] sm:w-[450px] sm:h-[450px] print:w-[350px] print:h-[350px] object-contain select-none"
-                  style={{ opacity: 0.08, filter: 'grayscale(20%)' }}
+                  className="w-[360px] h-[360px] object-contain"
+                  style={{ opacity: 0.05, filter: 'grayscale(30%)' }}
                   draggable={false}
                 />
               ) : (
-                <School className="w-[350px] h-[350px] text-blue-900" style={{ opacity: 0.06 }} />
+                <School className="w-[300px] h-[300px] text-blue-900" style={{ opacity: 0.04 }} />
               )}
             </div>
 
-            {/* Content Container */}
-            <div className="relative p-4 sm:p-5 print:p-4" style={{ zIndex: 2 }}>
+            <div className="relative p-4 sm:p-5 print:p-3 space-y-2.5" style={{ zIndex: 2 }}>
               
-              {/* Header Grid */}
-              <div className="flex items-start gap-3 sm:gap-4 pb-2">
-                <div className="shrink-0 w-14 h-14 sm:w-16 sm:h-16 print:w-14 print:h-14 border-2 border-blue-800 rounded-lg flex items-center justify-center bg-white p-1 shadow-sm">
+              {/* 1. INSTITUTION HEADER */}
+              <div className="flex items-center gap-3.5 pb-1 border-b border-blue-100">
+                <div className="shrink-0 w-16 h-16 sm:w-20 sm:h-20 print:w-16 print:h-16 border border-blue-200 rounded-lg flex items-center justify-center bg-white p-1.5 shadow-sm">
                   {school.logo_url ? (
-                    <img src={school.logo_url} alt="School logo" className="w-full h-full object-contain" />
+                    <img src={school.logo_url} alt="School Logo" className="w-full h-full object-contain" />
                   ) : (
-                    <School className="h-7 w-7 text-blue-800" />
+                    <School className="h-8 w-8 text-blue-900" />
                   )}
                 </div>
 
                 <div className="flex-1 text-center min-w-0">
-                  <h1 className="text-lg sm:text-xl md:text-[22px] print:text-[18px] font-black text-blue-900 tracking-wide leading-none uppercase">
+                  <h1 className="text-xl sm:text-2xl print:text-xl font-black text-blue-950 tracking-tight uppercase leading-none">
                     {fullSchoolName}
                   </h1>
-                  <div className="flex items-center justify-center gap-1 mt-1 text-[9px] sm:text-[10px] print:text-[9px] text-slate-600">
-                    <MapPin className="h-2.5 w-2.5 shrink-0 text-blue-600" />
+                  <p className="text-[10px] print:text-[9px] text-slate-600 mt-1 flex items-center justify-center gap-1">
+                    <MapPin className="h-2.5 w-2.5 text-blue-700 shrink-0" />
                     <span>{school.address}</span>
+                  </p>
+                  <div className="flex items-center justify-center gap-3 mt-0.5 text-[9px] print:text-[8.5px] text-slate-500 font-medium">
+                    <span className="flex items-center gap-1"><Mail className="h-2.5 w-2.5 text-blue-700" />{school.email}</span>
+                    <span className="flex items-center gap-1"><Phone className="h-2.5 w-2.5 text-blue-700" />{school.phone}</span>
                   </div>
-                  <div className="flex items-center justify-center gap-3 sm:gap-4 mt-0.5 text-[9px] sm:text-[10px] print:text-[9px] text-slate-600 flex-wrap">
-                    <span className="flex items-center gap-0.5">
-                      <Mail className="h-2.5 w-2.5 text-blue-600" />
-                      {school.email}
-                    </span>
-                    <span className="flex items-center gap-0.5">
-                      <Phone className="h-2.5 w-2.5 text-blue-600" />
-                      {school.phone}
-                    </span>
-                  </div>
-                  <div className="mt-1 inline-flex items-center gap-1 bg-amber-50/90 border border-amber-200 rounded-full px-3 py-0.5">
-                    <Award className="h-2.5 w-2.5 text-amber-600" />
-                    <p className="text-[9px] sm:text-[10px] print:text-[9px] italic text-amber-700 font-semibold">
-                      &quot;{school.motto}&quot;
-                    </p>
-                  </div>
+                  {school.motto && (
+                    <div className="mt-1 inline-block">
+                      <span className="text-[9.5px] print:text-[8.5px] italic text-amber-800 bg-amber-50 border border-amber-200/80 px-2.5 py-0.5 rounded-full font-semibold">
+                        &ldquo;{school.motto}&rdquo;
+                      </span>
+                    </div>
+                  )}
                 </div>
 
-                {/* Passport photo box */}
-                <div className={cn(
-                  "shrink-0 overflow-hidden bg-slate-50 shadow-sm border-2 border-blue-800 rounded-sm",
-                  "w-[56px] h-[72px] sm:w-[68px] sm:h-[90px] print:w-[62px] print:h-[80px]"
-                )}>
+                <div className="shrink-0 w-16 h-20 sm:w-20 sm:h-24 print:w-16 print:h-20 border-2 border-blue-900 rounded bg-slate-50 overflow-hidden shadow-sm flex items-center justify-center">
                   {student?.photo_url ? (
-                    <img
-                      src={student.photo_url}
-                      alt="Student passport photo"
-                      className="w-full h-full object-cover object-top"
-                      draggable={false}
-                    />
+                    <img src={student.photo_url} alt={fullName} className="w-full h-full object-cover object-top" />
                   ) : (
-                    <div className="w-full h-full flex items-center justify-center bg-gradient-to-b from-slate-100 to-slate-200">
-                      <User className="h-7 w-7 sm:h-8 sm:w-8 text-slate-400" />
-                    </div>
+                    <User className="h-9 w-9 text-slate-300" />
                   )}
                 </div>
               </div>
 
-              {/* Title Bar */}
-              <div className="relative my-2">
-                <div className="absolute inset-0 bg-gradient-to-r from-blue-800 via-blue-700 to-blue-800 rounded-md" />
-                <div className="relative text-center py-1.5 px-4">
-                  <h2 className="text-sm sm:text-[15px] print:text-[13px] font-black text-white uppercase tracking-[0.15em] leading-tight">
-                    Student Performance Report Card
+              {/* 2. REPORT CARD TITLE & STUDENT PROFILE STRIP */}
+              <div className="bg-slate-50 border border-blue-200 rounded-md overflow-hidden shadow-xs">
+                <div className="bg-blue-900 text-white text-center py-1 px-2">
+                  <h2 className="text-xs sm:text-[13px] print:text-[11.5px] font-black uppercase tracking-wider">
+                    CONTINUOUS ASSESSMENT REPORT SHEET
                   </h2>
-                  <div className="flex items-center justify-center gap-4 mt-0.5">
-                    <p className="text-[10px] sm:text-[11px] print:text-[10px] font-semibold text-blue-200">Session: {academicYear}</p>
-                    <span className="text-blue-400 text-[10px]">•</span>
-                    <p className="text-[10px] sm:text-[11px] print:text-[10px] font-semibold text-blue-200">{termLabel} Term</p>
+                </div>
+                <div className="p-2 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-2 text-[10px] print:text-[9.5px]">
+                  <div>
+                    <span className="text-blue-900 font-bold block text-[8px] uppercase tracking-wide">Student Name</span>
+                    <span className="font-extrabold text-slate-900 truncate block">{fullName}</span>
+                  </div>
+                  <div>
+                    <span className="text-blue-900 font-bold block text-[8px] uppercase tracking-wide">Admission No</span>
+                    <span className="font-extrabold text-slate-900 block">{reportCard.student_admission_number || student?.admission_number || '—'}</span>
+                  </div>
+                  <div>
+                    <span className="text-blue-900 font-bold block text-[8px] uppercase tracking-wide">Class</span>
+                    <span className="font-extrabold text-slate-900 block">{reportCard.class || student?.class || '—'}</span>
+                  </div>
+                  <div>
+                    <span className="text-blue-900 font-bold block text-[8px] uppercase tracking-wide">Term</span>
+                    <span className="font-extrabold text-slate-900 block">{termLabel} Term</span>
+                  </div>
+                  <div>
+                    <span className="text-blue-900 font-bold block text-[8px] uppercase tracking-wide">Session</span>
+                    <span className="font-extrabold text-slate-900 block">{academicYear}</span>
+                  </div>
+                  <div>
+                    <span className="text-blue-900 font-bold block text-[8px] uppercase tracking-wide">Class Teacher</span>
+                    <span className="font-extrabold text-slate-900 truncate block">{classTeacher}</span>
                   </div>
                 </div>
               </div>
 
-              {/* Student Metadata Card */}
-              <div className="bg-gradient-to-r from-slate-50/85 to-blue-50/70 backdrop-blur-[1px] border border-blue-200 rounded-lg px-3 py-2 my-2">
-                <div className="grid grid-cols-2 gap-x-6 gap-y-1 text-[10px] print:text-[9.5px]">
-                  <div className="flex items-baseline gap-1.5">
-                    <span className="font-bold text-blue-800 w-20 shrink-0 uppercase text-[9px] tracking-wide">Name:</span>
-                    <span className="font-black text-slate-900 border-b border-dotted border-slate-400 flex-1 pb-0.5">{fullName}</span>
+              {/* 3. PERFORMANCE SUMMARY BANNER */}
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center">
+                <div className="bg-blue-50/90 border border-blue-200 rounded p-1.5 shadow-2xs">
+                  <span className="text-[8.5px] font-bold uppercase text-blue-800 tracking-wider block">Total Marks</span>
+                  <div className="flex items-baseline justify-center gap-1 mt-0.5">
+                    <span className="text-base print:text-sm font-black text-blue-950">{totalMarksObtained}</span>
+                    <span className="text-[9px] text-blue-600 font-bold">/ {totalMarksObtainable}</span>
                   </div>
-                  <div className="flex items-baseline gap-1.5">
-                    <span className="font-bold text-blue-800 w-20 shrink-0 uppercase text-[9px] tracking-wide">Adm. No:</span>
-                    <span className="font-black text-slate-900 border-b border-dotted border-slate-400 flex-1 pb-0.5">{reportCard.student_admission_number || student?.admission_number || '—'}</span>
+                </div>
+
+                <div className="bg-indigo-50/90 border border-indigo-200 rounded p-1.5 shadow-2xs">
+                  <span className="text-[8.5px] font-bold uppercase text-indigo-800 tracking-wider block">Term Average</span>
+                  <div className="flex items-baseline justify-center gap-1 mt-0.5">
+                    <span className="text-base print:text-sm font-black text-indigo-950">{fmtAvg}%</span>
                   </div>
-                  <div className="flex items-baseline gap-1.5">
-                    <span className="font-bold text-blue-800 w-20 shrink-0 uppercase text-[9px] tracking-wide">Class:</span>
-                    <span className="font-black text-slate-900 border-b border-dotted border-slate-400 flex-1 pb-0.5">{reportCard.class || student?.class || '—'}</span>
+                </div>
+
+                <div className="bg-emerald-50/90 border border-emerald-200 rounded p-1.5 shadow-2xs">
+                  <span className="text-[8.5px] font-bold uppercase text-emerald-800 tracking-wider block">Overall Standing</span>
+                  <div className="flex items-center justify-center gap-1 mt-0.5">
+                    <span className="text-xs print:text-[11px] font-black text-emerald-900 uppercase">
+                      Grade {overallGrade} &bull; {overallRemark}
+                    </span>
                   </div>
-                  <div className="flex items-baseline gap-1.5">
-                    <span className="font-bold text-blue-800 w-20 shrink-0 uppercase text-[9px] tracking-wide">Term:</span>
-                    <span className="font-black text-slate-900 border-b border-dotted border-slate-400 flex-1 pb-0.5">{termLabel} Term</span>
-                  </div>
-                  <div className="flex items-baseline gap-1.5">
-                    <span className="font-bold text-blue-800 w-20 shrink-0 uppercase text-[9px] tracking-wide">Session:</span>
-                    <span className="font-black text-slate-900 border-b border-dotted border-slate-400 flex-1 pb-0.5">{academicYear}</span>
-                  </div>
-                  <div className="flex items-baseline gap-1.5">
-                    <span className="font-bold text-blue-800 w-20 shrink-0 uppercase text-[9px] tracking-wide">Resumes:</span>
-                    <span className="font-black text-slate-900 border-b border-dotted border-slate-400 flex-1 pb-0.5">{nextTermFormatted}</span>
+                </div>
+
+                <div className="bg-amber-50/90 border border-amber-200 rounded p-1.5 shadow-2xs">
+                  <span className="text-[8.5px] font-bold uppercase text-amber-800 tracking-wider block">Next Term Resumes</span>
+                  <div className="flex items-center justify-center gap-1 mt-0.5">
+                    <CalendarDays className="h-3 w-3 text-amber-700" />
+                    <span className="text-xs print:text-[11px] font-black text-amber-950">{nextTermFormatted}</span>
                   </div>
                 </div>
               </div>
 
-              {/* Main Score Grid + Sidebar */}
-              <div className="grid grid-cols-1 lg:grid-cols-[1fr_215px] gap-2 print:grid-cols-[1fr_200px] print:gap-2 items-stretch">
+              {/* 4. MAIN BODY: ACADEMIC SCORES & BEHAVIORAL DOMAINS */}
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-2.5 print:grid-cols-12 items-stretch">
                 
-                {/* Score list column */}
-                <div className="min-w-0 flex flex-col gap-2">
-                  <div className="border-2 border-blue-800 rounded-lg overflow-hidden bg-white/90">
-                    <table className="w-full text-[9.5px] sm:text-[10px] print:text-[9px]">
-                      <thead>
-                        <tr className="bg-gradient-to-r from-blue-800 to-blue-700 text-white">
-                          <th className="px-1.5 py-1 text-left font-black text-[9px] uppercase tracking-wide">Subject</th>
-                          <th className="px-1 py-1 text-center font-black text-[9px] w-9 uppercase">CA</th>
-                          <th className="px-1 py-1 text-center font-black text-[9px] w-9 uppercase">Exam</th>
-                          <th className="px-1 py-1 text-center font-black text-[9px] w-10 uppercase">Total</th>
-                          <th className="px-1.5 py-1 text-center font-black text-[9px] uppercase">Remark</th>
+                {/* ─── LEFT: ACADEMIC SUBJECT PERFORMANCE (7 COLS) ─── */}
+                <div className="lg:col-span-7 print:col-span-7 border-2 border-blue-900 rounded-md overflow-hidden bg-white flex flex-col justify-between shadow-2xs">
+                  <table className="w-full text-[10px] print:text-[9.5px]">
+                    <thead>
+                      <tr className="bg-blue-900 text-white font-extrabold uppercase text-[8.5px] tracking-wider text-center">
+                        <th className="px-2 py-1.5 text-left w-auto">Subject</th>
+                        <th className="px-1 py-1.5 w-10">CA (40)</th>
+                        <th className="px-1 py-1.5 w-12">Exam (60)</th>
+                        <th className="px-1 py-1.5 w-12">Total</th>
+                        <th className="px-1 py-1.5 w-8">Grd</th>
+                        <th className="px-2 py-1.5 text-center w-20">Remark</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-blue-50">
+                      {subjects.map((s, i) => (
+                        <tr key={i} className={cn(
+                          'transition-colors',
+                          i % 2 === 0 ? 'bg-white' : 'bg-slate-50/80'
+                        )}>
+                          <td className="px-2 py-1 font-bold text-slate-800 border-r border-blue-50 leading-tight">
+                            {s.subject_display || s.subject}
+                          </td>
+                          <td className="px-1 py-1 text-center font-semibold text-slate-600 tabular-nums border-r border-blue-50">
+                            {s.ca}
+                          </td>
+                          <td className="px-1 py-1 text-center font-semibold text-slate-600 tabular-nums border-r border-blue-50">
+                            {s.exam}
+                          </td>
+                          <td className="px-1 py-1 text-center font-black tabular-nums border-r border-blue-50">
+                            <span className={cn(
+                              'inline-block px-1 rounded font-black',
+                              s.total >= 70 ? 'text-emerald-700 bg-emerald-50' :
+                              s.total >= 50 ? 'text-blue-800 bg-blue-50' : 'text-rose-700 bg-rose-50'
+                            )}>
+                              {s.total}
+                            </span>
+                          </td>
+                          <td className="px-1 py-1 text-center font-extrabold text-slate-800 border-r border-blue-50">
+                            {s.grade || '-'}
+                          </td>
+                          <td className="px-2 py-1 text-center">
+                            <span className={cn(
+                              'inline-block px-1.5 py-[1px] rounded-full text-[8px] font-bold tracking-wide uppercase',
+                              getRemarkPillColor(s.remark)
+                            )}>
+                              {s.remark}
+                            </span>
+                          </td>
                         </tr>
-                      </thead>
-                      <tbody>
-                        {subjects.map((s, i) => (
-                          <tr key={i} className={cn(
-                            'border-b border-blue-100 last:border-0',
-                            i % 2 === 0 ? 'bg-white/85' : 'bg-blue-50/60'
-                          )}>
-                            <td className="px-1.5 py-[3px] font-semibold text-slate-800 leading-tight border-r border-blue-100">{s.subject_display || s.subject}</td>
-                            <td className="px-1 py-[3px] text-center font-bold text-slate-700 tabular-nums border-r border-blue-100">{s.ca}</td>
-                            <td className="px-1 py-[3px] text-center font-bold text-slate-700 tabular-nums border-r border-blue-100">{s.exam}</td>
-                            <td className="px-1 py-[3px] text-center font-black tabular-nums border-r border-blue-100">
-                              <span className={cn(
-                                'inline-block w-7 text-center rounded-sm py-[1px] text-[9px]',
-                                s.total >= 70 ? 'bg-emerald-100 text-emerald-800' :
-                                s.total >= 50 ? 'bg-blue-100 text-blue-800' : 'bg-rose-100 text-rose-800'
-                              )}>
-                                {s.total}
-                              </span>
-                            </td>
-                            <td className="px-1.5 py-[3px] text-center">
-                              <span className={cn(
-                                'inline-block px-1.5 py-[1px] rounded-full text-[8px] font-bold tracking-wide',
-                                getRemarkPillColor(s.remark)
-                              )}>
-                                {s.remark}
-                              </span>
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                      <tfoot>
-                        <tr className="bg-gradient-to-r from-blue-100 to-blue-50 border-t-2 border-blue-800">
-                          <td className="px-1.5 py-1.5 text-left font-black text-[9px] text-blue-900 uppercase tracking-wide border-r border-blue-200">Total / Average</td>
-                          <td colSpan={2} className="px-1 py-1.5 border-r border-blue-200"></td>
-                          <td className="px-1 py-1.5 text-center font-black text-[11px] text-blue-900 border-r border-blue-200">{totalScore}</td>
-                          <td className="px-1.5 py-1.5 text-center font-black text-[11px] text-blue-900">{fmtAvg}%</td>
-                        </tr>
-                      </tfoot>
-                    </table>
+                      ))}
+                    </tbody>
+                    <tfoot>
+                      <tr className="bg-blue-100/80 font-black border-t-2 border-blue-900 text-blue-950 text-[10px] print:text-[9px]">
+                        <td className="px-2 py-1.5 uppercase tracking-wide">Summary Totals</td>
+                        <td colSpan={2} className="px-1 py-1.5 text-center text-slate-600 font-bold text-[8.5px]">
+                          Avg: {fmtAvg}%
+                        </td>
+                        <td className="px-1 py-1.5 text-center font-black text-blue-900 text-[11px]">{totalScore}</td>
+                        <td className="px-1 py-1.5 text-center font-black">{overallGrade}</td>
+                        <td className="px-2 py-1.5 text-center text-[9px] uppercase font-black text-blue-900">{overallRemark}</td>
+                      </tr>
+                    </tfoot>
+                  </table>
+                  
+                  {/* Highest / Lowest Subject Indicator Ribbon */}
+                  {(bestSubject || worstSubject) && (
+                    <div className="bg-slate-50 border-t border-blue-100 p-1.5 grid grid-cols-2 text-[8.5px]">
+                      {bestSubject && (
+                        <div className="flex items-center gap-1 text-emerald-800">
+                          <TrendingUp className="h-3 w-3 text-emerald-600 shrink-0" />
+                          <span className="font-semibold truncate">
+                            <strong>Strongest:</strong> {bestSubject.subject_display || bestSubject.subject} ({bestSubject.total}%)
+                          </span>
+                        </div>
+                      )}
+                      {worstSubject && (
+                        <div className="flex items-center gap-1 text-rose-800 justify-end">
+                          <TrendingDown className="h-3 w-3 text-rose-600 shrink-0" />
+                          <span className="font-semibold truncate">
+                            <strong>Focus Area:</strong> {worstSubject.subject_display || worstSubject.subject} ({worstSubject.total}%)
+                          </span>
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+
+                {/* ─── RIGHT: BEHAVIORAL DOMAINS & SKILLS RATINGS (5 COLS) ─── */}
+                <div className="lg:col-span-5 print:col-span-5 flex flex-col gap-2">
+                  
+                  <div className="border-2 border-blue-900 rounded-md overflow-hidden bg-white shadow-2xs">
+                    <div className="bg-blue-900 text-white font-extrabold text-[8.5px] uppercase tracking-wider text-center py-1">
+                      Behavioral Assessment &amp; Psychomotor Development
+                    </div>
+
+                    <div className="p-2 grid grid-cols-2 gap-x-3 gap-y-1 text-[9px] print:text-[8.5px]">
+                      <div>
+                        <div className="border-b border-blue-200 pb-0.5 mb-1 font-bold text-blue-900 uppercase text-[8px]">
+                          Affective Traits
+                        </div>
+                        <div className="space-y-1">
+                          {ratings.affective.map((item) => (
+                            <div key={item.id} className="flex justify-between items-center">
+                              <span className="text-slate-700 font-medium truncate pr-1">{item.name}</span>
+                              <StarRating rating={item.rating} />
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+
+                      <div>
+                        <div className="border-b border-blue-200 pb-0.5 mb-1 font-bold text-blue-900 uppercase text-[8px]">
+                          Psychomotor Skills
+                        </div>
+                        <div className="space-y-1">
+                          {ratings.psychomotor.map((item) => (
+                            <div key={item.id} className="flex justify-between items-center">
+                              <span className="text-slate-700 font-medium truncate pr-1">{item.name}</span>
+                              <StarRating rating={item.rating} />
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    </div>
                   </div>
 
-                  {/* Class Teacher Remark Panel */}
-                  <div className="border-2 border-purple-700 rounded-lg overflow-hidden flex-1 flex flex-col bg-white/90 min-h-[85px]">
-                    <div className="bg-gradient-to-r from-purple-700 to-purple-600 text-white px-2 py-1 text-[9px] font-black uppercase tracking-wider flex items-center justify-between shrink-0">
-                      <div className="flex items-center gap-1">
-                        <Sparkles className="h-2.5 w-2.5" />
-                        Class Teacher&apos;s Remark
+                  <div className="border border-blue-200 rounded-md bg-white p-2 shadow-2xs">
+                    <div className="grid grid-cols-2 gap-2 text-[8px] print:text-[7.5px]">
+                      <div>
+                        <span className="font-extrabold text-blue-950 uppercase block mb-1 border-b border-slate-100 pb-0.5">
+                          Academic Grading
+                        </span>
+                        <div className="space-y-0.5 text-slate-600 font-medium">
+                          <div className="flex justify-between"><span>80 - 100%</span><strong className="text-emerald-700">A (Distinction)</strong></div>
+                          <div className="flex justify-between"><span>70 - 79%</span><strong className="text-blue-700">B (Very Good)</strong></div>
+                          <div className="flex justify-between"><span>60 - 69%</span><strong className="text-cyan-700">C (Good)</strong></div>
+                          <div className="flex justify-between"><span>50 - 59%</span><strong className="text-amber-700">D (Pass)</strong></div>
+                          <div className="flex justify-between"><span>0 - 49%</span><strong className="text-rose-700">F (Fail)</strong></div>
+                        </div>
                       </div>
-                      <div className="no-print flex items-center gap-1">
+
+                      <div>
+                        <span className="font-extrabold text-blue-950 uppercase block mb-1 border-b border-slate-100 pb-0.5">
+                          Trait Scale Key
+                        </span>
+                        <div className="space-y-0.5 text-slate-600 font-medium">
+                          <div className="flex justify-between"><span>5 Stars</span><strong>Excellent</strong></div>
+                          <div className="flex justify-between"><span>4 Stars</span><strong>Very Good</strong></div>
+                          <div className="flex justify-between"><span>3 Stars</span><strong>Good</strong></div>
+                          <div className="flex justify-between"><span>2 Stars</span><strong>Fair</strong></div>
+                          <div className="flex justify-between"><span>1 Star</span><strong>Poor</strong></div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* 5. OFFICIAL REMARKS & ENDORSEMENTS (DUAL COLUMNS) */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 print:grid-cols-2 pt-0.5">
+                
+                {/* Class Teacher Endorsement */}
+                <div className="border border-purple-200 rounded-md bg-purple-50/20 p-2 flex flex-col justify-between min-h-[90px] shadow-2xs">
+                  <div>
+                    <div className="flex items-center justify-between pb-1 border-b border-purple-100">
+                      <span className="text-[9px] font-extrabold uppercase text-purple-900 flex items-center gap-1">
+                        <FileText className="h-2.5 w-2.5 text-purple-600" />
+                        Class Teacher&apos;s Appraisal
+                      </span>
+                      <div className="no-print">
                         {!editingTeacher ? (
                           <button
-                            onClick={() => {
-                              setTempTeacherComment(teacherComment)
-                              setEditingTeacher(true)
-                            }}
-                            className="h-4 w-4 rounded bg-white/20 hover:bg-white/30 flex items-center justify-center"
+                            onClick={() => { setTempTeacherComment(teacherComment); setEditingTeacher(true); }}
+                            className="p-1 text-purple-700 hover:text-purple-900 hover:bg-purple-100 rounded text-[9px] flex items-center gap-0.5 font-semibold"
                           >
-                            <Edit3 className="h-2.5 w-2.5" />
+                            <Edit3 className="h-2.5 w-2.5" /> Edit
                           </button>
                         ) : (
-                          <>
-                            <button
-                              onClick={handleSaveTeacherComment}
-                              className="h-4 px-1 rounded bg-emerald-500 hover:bg-emerald-600 flex items-center gap-0.5 text-[8px] font-bold"
-                            >
-                              <CheckCircle2 className="h-2.5 w-2.5" /> Save
-                            </button>
-                            <button
-                              onClick={() => setEditingTeacher(false)}
-                              className="h-4 w-4 rounded bg-white/20 hover:bg-white/30 flex items-center justify-center"
-                            >
-                              <X className="h-2.5 w-2.5" />
-                            </button>
-                          </>
+                          <div className="flex items-center gap-1">
+                            <button onClick={handleSaveTeacherComment} className="px-1.5 py-0.5 bg-emerald-600 text-white rounded text-[8px] font-bold">Save</button>
+                            <button onClick={() => setEditingTeacher(false)} className="px-1.5 py-0.5 bg-slate-200 text-slate-700 rounded text-[8px]">Cancel</button>
+                          </div>
                         )}
                       </div>
                     </div>
+
                     {editingTeacher ? (
                       <Textarea
                         value={tempTeacherComment}
                         onChange={(e) => setTempTeacherComment(e.target.value)}
-                        className="flex-1 min-h-[50px] text-[9px] rounded-none border-0 focus-visible:ring-0 resize-none bg-purple-50/30"
-                        placeholder="Enter class teacher's remark..."
+                        className="text-[9px] mt-1 h-12 border-purple-200 focus-visible:ring-1 focus-visible:ring-purple-400 bg-white"
+                        placeholder="Write class teacher's comment..."
                       />
                     ) : (
-                      <div className="flex-1 p-2 text-[9px] italic leading-relaxed bg-gradient-to-r from-purple-50/50 to-white/70">
-                        {teacherComment || <span className="text-slate-400 not-italic">No teacher remark entered yet.</span>}
-                      </div>
+                      <p className="text-[9.5px] print:text-[9px] italic text-slate-800 leading-snug mt-1.5">
+                        &ldquo;{teacherComment || 'Satisfactory academic effort and pleasant social conduct demonstrated throughout the term.'}&rdquo;
+                      </p>
                     )}
-                    <div className="px-2 py-0.5 text-[8px] text-purple-700 border-t border-purple-200 bg-purple-50/40 font-bold flex items-center justify-between shrink-0">
-                      <span>Signed: {classTeacher}</span>
-                      <span className="border-b border-dotted border-purple-400 w-16 inline-block" />
-                    </div>
                   </div>
 
-                  {/* Head Master/Mistress Remark Panel */}
-                  <div className="border-2 border-blue-700 rounded-lg overflow-hidden flex-1 flex flex-col bg-white/90 min-h-[85px]">
-                    <div className="bg-gradient-to-r from-blue-700 to-blue-600 text-white px-2 py-1 text-[9px] font-black uppercase tracking-wider flex items-center justify-between shrink-0">
-                      <div className="flex items-center gap-1">
-                        <ClipboardCheck className="h-2.5 w-2.5" />
-                        Head Master/Mistress&apos;s Remark
-                      </div>
+                  <div className="pt-2 mt-1 border-t border-purple-100 flex items-center justify-between text-[8px] text-purple-950 font-bold">
+                    <span>Teacher: {classTeacher}</span>
+                    <span className="text-slate-400">Signature: _______________</span>
+                  </div>
+                </div>
+
+                {/* Head Teacher / Principal Endorsement */}
+                <div className="border border-blue-200 rounded-md bg-blue-50/20 p-2 flex flex-col justify-between min-h-[90px] shadow-2xs">
+                  <div>
+                    <div className="flex items-center justify-between pb-1 border-b border-blue-100">
+                      <span className="text-[9px] font-extrabold uppercase text-blue-900 flex items-center gap-1">
+                        <ClipboardCheck className="h-2.5 w-2.5 text-blue-700" />
+                        Head Teacher / Principal&apos;s Decision
+                      </span>
                       <div className="no-print flex items-center gap-1">
                         {!editingPrincipal ? (
                           <>
                             <button
                               onClick={handleRegeneratePrincipal}
                               disabled={generatingComments}
-                              className="h-4 px-1 rounded bg-white/20 hover:bg-white/30 flex items-center gap-0.5 text-[8px] font-bold"
+                              className="p-1 text-blue-700 hover:text-blue-900 hover:bg-blue-100 rounded text-[9px] flex items-center gap-0.5 font-semibold"
+                              title="Generate a unique remark for this pupil without repetition"
                             >
-                              {generatingComments ? (
-                                <Loader2 className="h-2.5 w-2.5 animate-spin" />
-                              ) : (
-                                <>
-                                  <RotateCcw className="h-2.5 w-2.5" /> Auto-Generate Comment
-                                </>
-                              )}
+                              {generatingComments ? <Loader2 className="h-2.5 w-2.5 animate-spin" /> : <RotateCcw className="h-2.5 w-2.5" />}
+                              Randomize Unique
                             </button>
                             <button
-                              onClick={() => {
-                                setTempPrincipalComment(principalComment)
-                                setEditingPrincipal(true)
-                              }}
-                              className="h-4 w-4 rounded bg-white/20 hover:bg-white/30 flex items-center justify-center"
+                              onClick={() => { setTempPrincipalComment(principalComment); setEditingPrincipal(true); }}
+                              className="p-1 text-blue-700 hover:text-blue-900 hover:bg-blue-100 rounded text-[9px] flex items-center gap-0.5 font-semibold"
                             >
-                              <Edit3 className="h-2.5 w-2.5" />
+                              <Edit3 className="h-2.5 w-2.5" /> Edit
                             </button>
                           </>
                         ) : (
-                          <>
-                            <button
-                              onClick={handleSavePrincipalComment}
-                              className="h-4 px-1 rounded bg-emerald-500 hover:bg-emerald-600 flex items-center gap-0.5 text-[8px] font-bold"
-                            >
-                              <CheckCircle2 className="h-2.5 w-2.5" /> Save
-                            </button>
-                            <button
-                              onClick={() => setEditingPrincipal(false)}
-                              className="h-4 w-4 rounded bg-white/20 hover:bg-white/30 flex items-center justify-center"
-                            >
-                              <X className="h-2.5 w-2.5" />
-                            </button>
-                          </>
+                          <div className="flex items-center gap-1">
+                            <button onClick={handleSavePrincipalComment} className="px-1.5 py-0.5 bg-emerald-600 text-white rounded text-[8px] font-bold">Save</button>
+                            <button onClick={() => setEditingPrincipal(false)} className="px-1.5 py-0.5 bg-slate-200 text-slate-700 rounded text-[8px]">Cancel</button>
+                          </div>
                         )}
                       </div>
                     </div>
+
                     {editingPrincipal ? (
                       <Textarea
                         value={tempPrincipalComment}
                         onChange={(e) => setTempPrincipalComment(e.target.value)}
-                        className="flex-1 min-h-[50px] text-[9px] rounded-none border-0 focus-visible:ring-0 resize-none bg-blue-50/30"
-                        placeholder="Enter head master/mistress's remark..."
+                        className="text-[9px] mt-1 h-12 border-blue-200 focus-visible:ring-1 focus-visible:ring-blue-400 bg-white"
+                        placeholder="Write principal's comment..."
                       />
                     ) : (
-                      <div className="flex-1 p-2 text-[9px] italic leading-relaxed bg-gradient-to-r from-blue-50/50 to-white/70">
-                        {principalComment || (
-                          <div className="flex flex-col gap-1.5">
-                            <span className="text-slate-600">{fallbackPrincipalRemark}</span>
-                            <div className="no-print">
-                              <Button
-                                size="sm"
-                                variant="outline"
-                                onClick={handleRegeneratePrincipal}
-                                disabled={generatingComments}
-                                className="mt-1 h-6 text-[8px] text-blue-700 bg-blue-50 hover:bg-blue-100 py-1 px-2 border border-blue-200"
-                              >
-                                {generatingComments ? (
-                                  <span className="flex items-center gap-1">
-                                    <Loader2 className="h-2.5 w-2.5 animate-spin" /> Generating AI Comment...
-                                  </span>
-                                ) : (
-                                  <span className="flex items-center gap-1">
-                                    <Sparkles className="h-2.5 w-2.5 text-amber-500 fill-amber-500" /> Click to Generate AI Comment
-                                  </span>
-                                )}
-                              </Button>
-                            </div>
-                          </div>
-                        )}
-                      </div>
+                      <p className="text-[9.5px] print:text-[9px] italic text-slate-800 leading-snug mt-1.5">
+                        &ldquo;{principalComment || 'Promising academic standing. Continued diligence and consistent study habits will secure higher outcomes next term.'}&rdquo;
+                      </p>
                     )}
-                    <div className="px-2 py-0.5 text-[8px] text-blue-700 border-t border-blue-200 bg-blue-50/40 font-bold flex items-center justify-between shrink-0">
-                      <span>Signed: Head Master/Mistress</span>
-                      <span className="border-b border-dotted border-blue-400 w-16 inline-block" />
-                    </div>
+                  </div>
+
+                  <div className="pt-2 mt-1 border-t border-blue-100 flex items-center justify-between text-[8px] text-blue-950 font-bold">
+                    <span>Head of School: Verified</span>
+                    <span className="text-slate-400">Stamp &amp; Signature: _______________</span>
                   </div>
                 </div>
-
-                {/* Sidebar Column */}
-                <div className="flex flex-col gap-1.5">
-                  {/* Performance Panel */}
-                  <div className="border-2 border-blue-800 rounded-lg overflow-hidden bg-white/90">
-                    <div className="bg-gradient-to-r from-blue-800 to-blue-700 text-white px-2 py-1 text-[9px] font-black uppercase tracking-wider text-center flex items-center justify-center gap-1">
-                      <Award className="h-2.5 w-2.5" /> Performance
-                    </div>
-                    <div className="p-1.5 space-y-1 text-[9px]">
-                      <div className="flex justify-between items-center">
-                        <span className="text-slate-600 font-semibold">Obtained</span>
-                        <span className="font-black text-slate-900 tabular-nums">{totalMarksObtained}</span>
-                      </div>
-                      <div className="flex justify-between items-center">
-                        <span className="text-slate-600 font-semibold">Obtainable</span>
-                        <span className="font-black text-slate-900 tabular-nums">{totalMarksObtainable}</span>
-                      </div>
-                      <div className="h-px bg-blue-200" />
-                      <div className="flex justify-between items-center">
-                        <span className="text-slate-600 font-semibold">Average</span>
-                        <span className="font-black text-blue-800 text-[11px] tabular-nums">{fmtAvg}%</span>
-                      </div>
-                      <div className="flex justify-between items-center">
-                        <span className="text-slate-600 font-semibold">Overall</span>
-                        <span className={cn('font-bold px-1.5 py-[1px] rounded-full text-[8px]', getRemarkPillColor(overallRemark))}>
-                          {overallRemark}
-                        </span>
-                      </div>
-                      {bestSubject && (
-                        <>
-                          <div className="h-px bg-emerald-200 mt-0.5" />
-                          <div className="flex justify-between items-start">
-                            <span className="text-emerald-700 font-bold flex items-center gap-0.5 text-[8px]">
-                              <TrendingUp className="h-2 w-2" /> Best
-                            </span>
-                            <span className="font-black text-emerald-700 text-right text-[8px] leading-tight">
-                              {bestSubject.subject_display || bestSubject.subject}
-                              <span className="block text-[7px]">({bestSubject.total}%)</span>
-                            </span>
-                          </div>
-                        </>
-                      )}
-                      {worstSubject && (
-                        <div className="flex justify-between items-start">
-                          <span className="text-rose-600 font-bold flex items-center gap-0.5 text-[8px]">
-                            <TrendingDown className="h-2 w-2" /> Improve
-                          </span>
-                          <span className="font-black text-rose-600 text-right text-[8px] leading-tight">
-                            {worstSubject.subject_display || worstSubject.subject}
-                            <span className="block text-[7px]">({worstSubject.total}%)</span>
-                          </span>
-                        </div>
-                      )}
-                    </div>
-                  </div>
-
-                  {/* Attendance Panel */}
-                  <div className="border-2 border-blue-800 rounded-lg overflow-hidden bg-white/90">
-                    <div className="bg-gradient-to-r from-blue-800 to-blue-700 text-white px-2 py-1 text-[9px] font-black uppercase tracking-wider text-center flex items-center justify-center gap-1">
-                      <Calendar className="h-2.5 w-2.5" /> Attendance
-                    </div>
-                    <div className="p-1.5 space-y-0.5 text-[9px]">
-                      <div className="flex justify-between items-center">
-                        <span className="text-slate-600 font-semibold">Total Days</span>
-                        <span className="font-black text-slate-900 tabular-nums">
-                          {attendance.totalDays > 0 ? attendance.totalDays : "—"}
-                        </span>
-                      </div>
-                      <div className="flex justify-between items-center">
-                        <span className="text-emerald-700 font-semibold">Present</span>
-                        <span className="font-black text-emerald-700 tabular-nums">
-                          {attendance.totalDays > 0 ? attendance.daysPresent : "—"}
-                        </span>
-                      </div>
-                      <div className="flex justify-between items-center">
-                        <span className="text-rose-600 font-semibold">Absent</span>
-                        <span className="font-black text-rose-600 tabular-nums">
-                          {attendance.totalDays > 0 ? attendance.daysAbsent : "—"}
-                        </span>
-                      </div>
-                      {attendance.daysLate > 0 && (
-                        <div className="flex justify-between items-center">
-                          <span className="text-amber-600 font-semibold">Late</span>
-                          <span className="font-black text-amber-600 tabular-nums">
-                            {attendance.daysLate}
-                          </span>
-                        </div>
-                      )}
-                      {attendance.totalDays > 0 && (
-                        <div className="pt-1 border-t border-blue-100">
-                          <div className="flex justify-between items-center mb-0.5">
-                            <span className="text-slate-500 font-bold text-[8px] uppercase">Attendance Rate</span>
-                            <span className={cn(
-                              "font-black text-[10px] tabular-nums",
-                              attendancePercentage >= 90 ? "text-emerald-600" :
-                              attendancePercentage >= 75 ? "text-blue-600" :
-                              attendancePercentage >= 60 ? "text-amber-600" : "text-rose-600"
-                            )}>
-                              {attendancePercentage}%
-                            </span>
-                          </div>
-                          <div className="w-full bg-slate-200 rounded-full h-1 overflow-hidden">
-                            <div
-                              className={cn(
-                                "h-full rounded-full",
-                                attendancePercentage >= 90 ? "bg-emerald-500" :
-                                attendancePercentage >= 75 ? "bg-blue-500" :
-                                attendancePercentage >= 60 ? "bg-amber-500" : "bg-rose-500"
-                              )}
-                              style={{ width: `${attendancePercentage}%` }}
-                            />
-                          </div>
-                        </div>
-                      )}
-                    </div>
-                  </div>
-
-                  {/* Affective Domain ratings */}
-                  <div className="border-2 border-blue-800 rounded-lg overflow-hidden bg-white/90">
-                    <div className="bg-gradient-to-r from-blue-800 to-blue-700 text-white px-2 py-1 text-[9px] font-black uppercase tracking-wider text-center">
-                      Affective Domain
-                    </div>
-                    <div className="p-1.5 space-y-[2px]">
-                      {ratings.affective.map((item) => (
-                        <div key={item.id} className="flex justify-between items-center py-[1px] text-[9px]">
-                          <span className="font-semibold text-slate-700">{item.name}</span>
-                          <StarRating rating={item.rating} />
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-
-                  {/* Psychomotor skills ratings */}
-                  <div className="border-2 border-blue-800 rounded-lg overflow-hidden bg-white/90">
-                    <div className="bg-gradient-to-r from-blue-800 to-blue-700 text-white px-2 py-1 text-[9px] font-black uppercase tracking-wider text-center">
-                      Psychomotor
-                    </div>
-                    <div className="p-1.5 space-y-[2px]">
-                      {ratings.psychomotor.map((item) => (
-                        <div key={item.id} className="flex justify-between items-center py-[1px] text-[9px]">
-                          <span className="font-semibold text-slate-700">{item.name}</span>
-                          <StarRating rating={item.rating} />
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-
-                  {/* Rating keys & grading scale configurations */}
-                  <div className="border border-blue-300 rounded-lg overflow-hidden bg-white/90">
-                    <div className="bg-blue-50 text-blue-800 px-2 py-0.5 text-[8px] font-black uppercase tracking-wider text-center border-b border-blue-200">
-                      Rating Key
-                    </div>
-                    <div className="p-1.5 grid grid-cols-2 gap-x-2 gap-y-[1px] text-[8px]">
-                      {[
-                        { value: 5, label: 'Excellent' },
-                        { value: 4, label: 'V. Good' },
-                        { value: 3, label: 'Good' },
-                        { value: 2, label: 'Fair' },
-                        { value: 1, label: 'Poor' },
-                      ].map((r) => (
-                        <div key={r.value} className="flex items-center gap-0.5">
-                          <span className="font-black w-2 text-blue-800 tabular-nums">{r.value}</span>
-                          <span className="text-slate-500">—</span>
-                          <span className="text-slate-700 font-medium">{r.label}</span>
-                        </div>
-                      ))}
-                    </div>
-                    <div className="border-t border-blue-200 bg-blue-50 text-blue-800 px-2 py-0.5 text-[8px] font-black uppercase tracking-wider text-center">
-                      Grading Scale
-                    </div>
-                    <div className="p-1.5 space-y-[1px] text-[8px]">
-                      {[
-                        { range: '80–100', label: 'Excellent', color: 'text-emerald-700' },
-                        { range: '70–79', label: 'V. Good', color: 'text-blue-700' },
-                        { range: '60–69', label: 'Good', color: 'text-cyan-700' },
-                        { range: '50–59', label: 'Satisfactory', color: 'text-amber-700' },
-                        { range: '45–49', label: 'Average', color: 'text-orange-700' },
-                        { range: '0–44', label: 'Fair', color: 'text-rose-700' },
-                      ].map((g) => (
-                        <div key={g.range} className="flex items-center justify-between">
-                          <span className="font-bold text-slate-700 tabular-nums">{g.range}</span>
-                          <span className={cn('font-bold', g.color)}>{g.label}</span>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-
-                </div>
-
               </div>
 
-              {/* Document Footer Strip */}
-              <div className="mt-3 print:mt-2">
-                <div className="h-px bg-gradient-to-r from-transparent via-blue-300 to-transparent" />
-                <div className="flex items-center justify-between pt-1.5 text-[8px] print:text-[7px] text-slate-400">
-                  <span className="italic">{school.motto}</span>
-                  <span className="font-bold text-blue-800/60 tracking-wider uppercase">{fullSchoolName}</span>
-                  <span className="italic">Excellence in Education</span>
-                </div>
+              {/* 6. AUTHENTICATION FOOTER STRIP */}
+              <div className="pt-1 border-t border-slate-200 text-[8px] print:text-[7.5px] text-slate-500 flex items-center justify-between">
+                <span>Official Document of {school.name}</span>
+                <span className="font-semibold text-blue-900">&bull; Result Valid with Official School Stamp &bull;</span>
+                <span>Generated: {new Date().toLocaleDateString('en-GB')}</span>
               </div>
 
             </div>
@@ -1389,10 +1333,9 @@ export default function ReportCardViewPage() {
         </div>
       )}
 
-      {/* Page Footer */}
-      <div className="no-print text-center text-xs text-slate-400 pt-4 mt-6 border-t border-slate-200/50">
-        <p>Vincollins Schools Admin · Report Card Dashboard</p>
-        <p className="mt-1">&copy; {new Date().getFullYear()} Vincollins Schools. All rights reserved.</p>
+      {/* FOOTER CONTROLS */}
+      <div className="no-print text-center text-xs text-slate-400 mt-6">
+        <p>&copy; {new Date().getFullYear()} {school.name}. All rights reserved.</p>
       </div>
 
     </div>

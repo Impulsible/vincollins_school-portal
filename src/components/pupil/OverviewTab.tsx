@@ -1,4 +1,3 @@
-
 'use client'
 
 import type { ElementType, ReactNode } from 'react'
@@ -264,7 +263,6 @@ function StatTile({
       transition={{ delay, duration: 0.3, ease: 'easeOut' }}
       className="group relative overflow-hidden rounded-2xl border border-slate-200/70 bg-white shadow-sm hover:shadow-md hover:border-slate-300 transition-all"
     >
-      {/* Decorative gradient blob */}
       <div className={cn(
         'absolute -top-6 -right-6 w-24 h-24 rounded-full opacity-10 blur-2xl transition-opacity group-hover:opacity-20',
         gradient
@@ -300,7 +298,6 @@ export function OverviewTab({
   stats,
   bannerStats,
   handleTabChange,
-  router,
   attendanceSummary,
 }: OverviewTabProps) {
   const recentAssignments = stats.recentAssignments || []
@@ -329,9 +326,7 @@ export function OverviewTab({
   return (
     <div className="space-y-4 sm:space-y-6">
 
-      {/* ═══════════════════════════════════════════════════════════════════ */}
-      {/* STAT TILES                                                          */}
-      {/* ═══════════════════════════════════════════════════════════════════ */}
+      {/* STAT TILES */}
       <div className="grid grid-cols-2 xl:grid-cols-4 gap-2.5 sm:gap-3">
         <StatTile
           icon={BarChart3}
@@ -375,9 +370,7 @@ export function OverviewTab({
         />
       </div>
 
-      {/* ═══════════════════════════════════════════════════════════════════ */}
-      {/* TASKS + NOTES                                                       */}
-      {/* ═══════════════════════════════════════════════════════════════════ */}
+      {/* TASKS + NOTES */}
       <div className="grid gap-4 sm:gap-6 xl:grid-cols-[1.35fr_1fr]">
 
         {/* Recent Tasks */}
@@ -518,9 +511,7 @@ export function OverviewTab({
         </Card>
       </div>
 
-      {/* ═══════════════════════════════════════════════════════════════════ */}
-      {/* CLASSMATES                                                          */}
-      {/* ═══════════════════════════════════════════════════════════════════ */}
+      {/* CLASSMATES */}
       <Card delay={0.35}>
         <div className="p-4 sm:p-5">
           <SectionHeader
@@ -531,7 +522,7 @@ export function OverviewTab({
             accentBg="bg-violet-50"
             action={
               <ViewAllButton
-                onClick={() => router.push('/pupil/classmates')}
+                onClick={() => handleTabChange('classmates')}
                 label={`See all${bannerStats.totalClassmates ? ` (${bannerStats.totalClassmates})` : ''}`}
               />
             }
@@ -546,7 +537,7 @@ export function OverviewTab({
                     <motion.button
                       key={c.id}
                       type="button"
-                      onClick={() => router.push('/pupil/classmates')}
+                      onClick={() => handleTabChange('classmates')}
                       initial={{ opacity: 0, scale: 0.95 }}
                       animate={{ opacity: 1, scale: 1 }}
                       transition={{ delay: 0.4 + idx * 0.03 }}
