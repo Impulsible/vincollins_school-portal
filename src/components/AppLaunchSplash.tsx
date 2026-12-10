@@ -2,7 +2,7 @@
 'use client'
 
 import React, { useEffect, useState, useMemo, useCallback } from 'react'
-import { useRouter, useSearchParams } from 'next/navigation'
+import { useRouter } from 'next/navigation'
 import Image from 'next/image'
 import {
   LogIn,
@@ -186,7 +186,6 @@ export function AppLaunchSplash({
   onGoHome,
 }: AppLaunchSplashProps) {
   const router = useRouter()
-  const searchParams = useSearchParams()
 
   const [isAppLaunch, setIsAppLaunch] = useState(false)
   const [stage, setStage] = useState<SplashStage>('intro')
@@ -206,8 +205,12 @@ export function AppLaunchSplash({
 
     const isStandalone =
       window.matchMedia?.('(display-mode: standalone)').matches ||
-      (window.navigator as unknown as { standalone?: boolean }).standalone === true
-    const isLaunchParam = searchParams.get('launch') === 'app'
+      (window.navigator as unknown as { standalone?: boolean }).standalone === true ||
+      document.referrer.includes('android-app://')
+
+    // Read directly from window.location.search to prevent Next.js SSR/prerender bailout
+    const urlParams = new URLSearchParams(window.location.search)
+    const isLaunchParam = urlParams.get('launch') === 'app'
     const hasPresetCurtain =
       document.documentElement.getAttribute('data-vinc-splash') === 'active'
     const hasSeenThisSession = window.sessionStorage.getItem(SESSION_KEY) === '1'
@@ -229,7 +232,7 @@ export function AppLaunchSplash({
     } else {
       releasePrePaintCurtain()
     }
-  }, [searchParams, releasePrePaintCurtain])
+  }, [releasePrePaintCurtain])
 
   // Transition: Stage 1 (Intro) -> Stage 2 (Choice) in 3.4 seconds
   useEffect(() => {
