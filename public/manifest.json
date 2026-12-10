@@ -1,14 +1,23 @@
-
 {
+  "id": "/?launch=app",
   "name": "Vincollins Schools",
   "short_name": "Vincollins",
-  "description": "Vincollins Schools - Geared Towards Excellence",
-  "start_url": "/",
+  "description": "Vincollins Schools — Primary Portal. Classes, quizzes, results, and school updates in one safe app.",
+  "start_url": "/?launch=app",
+  "scope": "/",
   "display": "standalone",
-  "background_color": "#0A2472",
+  "background_color": "#061338",
   "theme_color": "#0A2472",
   "orientation": "portrait",
+  "lang": "en",
+  "categories": ["education"],
   "icons": [
+    {
+      "src": "/images/logo.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
     {
       "src": "/images/icons/icon-192.png",
       "sizes": "192x192",
