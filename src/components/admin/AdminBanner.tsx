@@ -40,12 +40,10 @@ interface AdminBannerProps {
 const SESSION_PREFIX = 'admin_session_start'
 const MAX_SESSION_HOURS = 12
 
-/** Storage key per user (falls back to global if no userId) */
 function sessionKey(userId?: string) {
   return userId ? `${SESSION_PREFIX}:${userId}` : SESSION_PREFIX
 }
 
-/** Read stored session start (returns null if none) */
 function readSessionStart(userId?: string): Date | null {
   if (typeof window === 'undefined') return null
   try {
@@ -58,7 +56,6 @@ function readSessionStart(userId?: string): Date | null {
   }
 }
 
-/** Write session start */
 function writeSessionStart(userId: string | undefined, date: Date) {
   if (typeof window === 'undefined') return
   try {
@@ -66,7 +63,6 @@ function writeSessionStart(userId: string | undefined, date: Date) {
   } catch {}
 }
 
-/** Clear session start — call this from your logout handler */
 export function resetAdminSession(userId?: string) {
   if (typeof window === 'undefined') return
   try {
@@ -180,7 +176,6 @@ const BANNER_CFG: Record<BannerType, {
   error:   { bg: 'bg-red-50/90',     border: 'border-red-200/80',     text: 'text-red-900',     icon: 'text-red-600',     pill: 'bg-red-100 text-red-700',     action: 'bg-red-100 hover:bg-red-200 text-red-800',     Icon: AlertCircle,   bar: 'bg-red-500'     },
 }
 
-// ── Helpers ────────────────────────────────────────────────────────────────────
 function getTimePeriod(h: number): TimePeriod {
   if (h >= 4  && h < 6)  return 'dawn'
   if (h >= 6  && h < 12) return 'morning'
@@ -225,7 +220,6 @@ function formatTerm(term: string): string {
   return term.split(/[_\s-]+/).map(w => w[0].toUpperCase() + w.slice(1).toLowerCase()).join(' ')
 }
 
-// ── Micro-components ───────────────────────────────────────────────────────────
 function LivePulse() {
   return (
     <span className="relative flex h-2 w-2">
@@ -251,15 +245,15 @@ function ClockTile({
 }) {
   return (
     <div className={cn(
-      'relative flex flex-col justify-between rounded-lg sm:rounded-xl border p-2 sm:p-2.5 backdrop-blur-md transition-all duration-200 group min-w-0',
+      'relative flex-1 flex flex-col justify-between rounded-xl border p-2.5 sm:p-3.5 backdrop-blur-md transition-all duration-200 group min-w-0',
       accent
-        ? 'border-amber-300/30 bg-gradient-to-br from-amber-400/15 via-amber-300/8 to-transparent shadow-xs'
-        : 'border-white/10 bg-white/[0.05] hover:bg-white/[0.08]',
+        ? 'border-amber-300/35 bg-gradient-to-br from-amber-400/20 via-amber-300/10 to-transparent shadow-xs'
+        : 'border-white/12 bg-white/[0.06] hover:bg-white/[0.09]',
     )}>
-      <div className="flex items-center justify-between gap-1">
-        <div className="flex items-center gap-1 sm:gap-1.5 min-w-0">
-          <Icon className={cn('h-2.5 w-2.5 sm:h-3 sm:w-3 shrink-0', accent ? 'text-amber-300' : 'text-blue-300/80')} />
-          <span className={cn('text-[8px] sm:text-[9.5px] font-black uppercase tracking-widest truncate', accent ? 'text-amber-200/90' : 'text-blue-200/70')}>
+      <div className="flex items-center justify-between gap-1.5 mb-1.5">
+        <div className="flex items-center gap-1.5 min-w-0">
+          <Icon className={cn('h-3.5 w-3.5 shrink-0', accent ? 'text-amber-300' : 'text-blue-300')} />
+          <span className={cn('text-[9px] sm:text-[10px] font-black uppercase tracking-wider truncate', accent ? 'text-amber-200' : 'text-blue-200/80')}>
             {label}
           </span>
         </div>
@@ -268,13 +262,13 @@ function ClockTile({
             type="button"
             onClick={onReset}
             title="Reset session timer"
-            className="opacity-70 group-hover:opacity-100 transition-opacity p-0.5 rounded hover:bg-white/10 text-white/50 hover:text-white"
+            className="opacity-70 group-hover:opacity-100 transition-opacity p-0.5 rounded hover:bg-white/10 text-white/60 hover:text-white"
           >
-            <RotateCcw className="w-2.5 h-2.5" />
+            <RotateCcw className="w-3 h-3" />
           </button>
         )}
       </div>
-      <div className="text-white font-bold tabular-nums leading-tight mt-1 truncate">
+      <div className="text-white font-bold tabular-nums leading-none truncate">
         {children}
       </div>
     </div>
@@ -295,12 +289,12 @@ function BannerStrip({ banner, onDismiss }: { banner: BannerMessage; onDismiss: 
       className={cn('overflow-hidden rounded-xl border backdrop-blur-md shadow-xs w-full max-w-full', cfg.bg, cfg.border)}
     >
       <div className="flex">
-        <div className={cn('w-1 shrink-0 rounded-l-xl', cfg.bar)} />
-        <div className="flex items-start gap-2.5 sm:gap-3 px-3.5 sm:px-4 py-2.5 sm:py-3 flex-1 min-w-0">
+        <div className={cn('w-1.5 shrink-0 rounded-l-xl', cfg.bar)} />
+        <div className="flex items-start gap-3 px-4 py-3 flex-1 min-w-0">
           <Icon className={cn('w-4 h-4 shrink-0 mt-0.5', cfg.icon)} />
           <div className="flex-1 min-w-0">
-            <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
-              <span className={cn('text-[8px] sm:text-[9px] font-black uppercase tracking-widest px-2 py-0.5 rounded-full', cfg.pill)}>
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className={cn('text-[9px] font-black uppercase tracking-widest px-2 py-0.5 rounded-full', cfg.pill)}>
                 {banner.type}
               </span>
               <p className={cn('text-xs sm:text-[13px] font-bold', cfg.text)}>{banner.title}</p>
@@ -317,7 +311,7 @@ function BannerStrip({ banner, onDismiss }: { banner: BannerMessage; onDismiss: 
                 )}
               >
                 {banner.action.label}
-                <ChevronRight className="w-3 h-3" />
+                <ChevronRight className="w-3.5 h-3.5" />
               </button>
             )}
           </div>
@@ -452,7 +446,7 @@ export function AdminBanner({ className, onDismiss, userName, userId, termInfo }
 
   const academicInfo = useMemo(() => termInfo?.term
     ? { term: formatTerm(termInfo.term), session: termInfo.session }
-    : { term: 'Current Term', session: '2026/2027' }, [termInfo])
+    : { term: 'First Term', session: '2026/2027' }, [termInfo])
 
   const handleDismiss = useCallback((id: string) => {
     setDismissedIds(prev => {
@@ -468,144 +462,142 @@ export function AdminBanner({ className, onDismiss, userName, userId, termInfo }
   }, [onDismiss])
 
   return (
-    <div className={cn('w-full max-w-full min-w-0 space-y-2.5 box-border', className)}>
-      {/* ═══ EXECUTIVE HERO BANNER ═══ */}
+    <div className={cn('w-full max-w-full min-w-0 space-y-3 box-border', className)}>
+      {/* ═══ FULL-WIDTH EXECUTIVE HERO BANNER ═══ */}
       <div
-        className="relative w-full max-w-full overflow-hidden rounded-xl sm:rounded-2xl shadow-md sm:shadow-xl border border-white/10"
+        className="relative w-full max-w-full overflow-hidden rounded-2xl sm:rounded-3xl shadow-xl border border-white/15"
         style={{
-          background: 'linear-gradient(135deg, #030a1c 0%, #081942 40%, #0d2864 75%, #153e8a 100%)',
+          background: 'linear-gradient(135deg, #030a1c 0%, #081942 35%, #0d2864 70%, #153e8a 100%)',
           isolation: 'isolate',
         }}
       >
         {/* Ambient mesh glows */}
         <div className="absolute inset-0 pointer-events-none overflow-hidden" aria-hidden="true">
-          <div className="absolute -top-20 -right-20 w-80 h-80 rounded-full bg-blue-500/15 blur-3xl" />
-          <div className="absolute -bottom-20 -left-20 w-80 h-80 rounded-full bg-indigo-600/15 blur-3xl" />
-          <div className="absolute top-0 left-1/2 -translate-x-1/2 w-full h-px bg-gradient-to-r from-transparent via-white/20 to-transparent" />
+          <div className="absolute -top-24 -right-24 w-96 h-96 rounded-full bg-blue-500/20 blur-3xl" />
+          <div className="absolute -bottom-24 -left-24 w-96 h-96 rounded-full bg-indigo-600/20 blur-3xl" />
+          <div className="absolute top-0 left-1/2 -translate-x-1/2 w-full h-px bg-gradient-to-r from-transparent via-white/25 to-transparent" />
         </div>
 
-        <div className="relative z-10 w-full">
+        <div className="relative z-10 w-full flex flex-col justify-between">
           
-          {/* TOP BAR */}
-          <div className="flex items-center justify-between px-3.5 sm:px-6 pt-3 sm:pt-4 pb-2 border-b border-white/10">
-            <div className="flex items-center gap-2 min-w-0">
-              <div className="h-6 w-6 sm:h-7 sm:w-7 rounded-lg bg-white/10 border border-white/15 flex items-center justify-center shrink-0">
-                <Shield className="h-3 w-3 sm:h-3.5 sm:w-3.5 text-amber-300" />
+          {/* 1. TOP HEADER STRIP */}
+          <div className="flex items-center justify-between px-4 sm:px-7 pt-4 sm:pt-5 pb-3 border-b border-white/10">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div className="h-7 w-7 sm:h-8 sm:w-8 rounded-lg bg-white/10 border border-white/15 flex items-center justify-center shrink-0 shadow-inner">
+                <Shield className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-amber-300" />
               </div>
               <div className="min-w-0">
-                <p className="text-[9px] sm:text-[10px] font-black uppercase tracking-[0.15em] text-blue-200/80 leading-none truncate">
+                <p className="text-[10px] sm:text-xs font-black uppercase tracking-[0.18em] text-blue-200/90 leading-none truncate">
                   Admin Portal
                 </p>
-                <div className="flex items-center gap-1 mt-0.5">
-                  <GraduationCap className="h-2.5 w-2.5 text-blue-300/60 shrink-0" />
-                  <p className="text-[9px] sm:text-[10px] text-blue-300/75 font-semibold truncate">
+                <div className="flex items-center gap-1.5 mt-1">
+                  <GraduationCap className="h-3 w-3 text-blue-300/70 shrink-0" />
+                  <p className="text-[10px] sm:text-[11px] text-blue-300/80 font-bold truncate">
                     {academicInfo.term}{academicInfo.session ? ` · ${academicInfo.session}` : ''}
                   </p>
                 </div>
               </div>
             </div>
 
-            <div className="flex items-center gap-2 shrink-0">
-              <div className="hidden md:flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/10 border border-white/10">
-                <BookOpen className="h-3 w-3 text-blue-300" />
-                <span className="text-[10px] font-semibold text-blue-100">{academicInfo.term}</span>
+            <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+              <div className="hidden sm:flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/10 border border-white/15">
+                <BookOpen className="h-3.5 w-3.5 text-blue-300" />
+                <span className="text-[11px] font-semibold text-blue-100">{academicInfo.term}</span>
               </div>
-              <div className="flex items-center gap-1.5 px-2.5 py-0.5 sm:py-1 rounded-full bg-emerald-400/15 border border-emerald-400/30">
+              <div className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-400/15 border border-emerald-400/35">
                 <LivePulse />
-                <span className="text-[9px] sm:text-[10px] font-black text-emerald-300 uppercase tracking-wider">Live</span>
+                <span className="text-[10px] sm:text-[11px] font-black text-emerald-300 uppercase tracking-wider">Live</span>
               </div>
             </div>
           </div>
 
-          {/* MAIN HERO CONTENT */}
-          <div className="grid grid-cols-1 lg:grid-cols-[1fr_auto] gap-3.5 sm:gap-6 p-3.5 sm:p-6">
+          {/* 2. GRAND HERO CONTENT GRID */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-8 p-4 sm:p-7 items-center">
             
-            {/* LEFT: GREETING & STATUS BADGES */}
-            <div className="flex flex-col justify-between gap-3 min-w-0">
+            {/* LEFT / CENTER: EXPANSIVE GREETING & CHIPS (7 COLS) */}
+            <div className="lg:col-span-7 flex flex-col justify-center gap-3.5 min-w-0">
               
-              <div className="space-y-1 sm:space-y-1.5 min-w-0">
-                <div className="flex items-center gap-1.5">
-                  <div className="h-5 w-5 sm:h-6 sm:w-6 rounded-md bg-amber-400/15 border border-amber-300/20 flex items-center justify-center shrink-0">
-                    <GreetIcon className="h-3 w-3 sm:h-3.5 sm:w-3.5 text-amber-300" />
-                  </div>
-                  <span className="text-[11px] sm:text-xs text-blue-100/80 font-medium capitalize">{greeting}</span>
+              <div className="flex items-center gap-1.5">
+                <div className="h-6 w-6 rounded-md bg-amber-400/15 border border-amber-300/25 flex items-center justify-center shrink-0">
+                  <GreetIcon className="h-3.5 w-3.5 text-amber-300" />
                 </div>
+                <span className="text-xs sm:text-sm text-blue-100/90 font-medium capitalize tracking-wide">{greeting}</span>
+              </div>
 
-                {/* Rotating Nigerian-Language Greeting (Tap to cycle) */}
-                <div
-                  className="flex flex-col justify-center cursor-pointer select-none rounded-lg hover:bg-white/5 transition-colors w-full p-1 -ml-1 focus:outline-none focus:ring-1 focus:ring-amber-400/40 touch-manipulation"
-                  onClick={cycleLanguage}
-                  onKeyDown={(e) => e.key === 'Enter' && cycleLanguage()}
-                  role="button"
-                  tabIndex={0}
-                  aria-label="Switch greeting language"
-                  title="Tap to switch language"
-                >
-                  <AnimatePresence mode="popLayout">
-                    <motion.div
-                      key={currentGreeting.text}
-                      initial={{ opacity: 0, y: 18, scale: 0.95 }}
-                      animate={{ opacity: 1, y: 0, scale: 1 }}
-                      exit={{ opacity: 0, y: -18, scale: 0.95 }}
-                      transition={{ type: 'spring', stiffness: 300, damping: 20 }}
-                      className="flex flex-col gap-1 min-w-0"
-                    >
-                      <h1 className="text-xl xs:text-2xl sm:text-3xl md:text-4xl font-black text-white leading-tight drop-shadow-md flex flex-wrap items-center gap-x-2">
-                        <span className="text-xl xs:text-2xl sm:text-3xl">{currentGreeting.emoji}</span>
-                        <span>{currentGreeting.text},</span>
-                        <span className="bg-gradient-to-r from-amber-300 via-yellow-200 to-amber-200 bg-clip-text text-transparent">
-                          {firstName}!
-                        </span>
-                      </h1>
+              {/* Grand Rotating Nigerian-Language Greeting */}
+              <div
+                className="flex flex-col justify-center cursor-pointer select-none rounded-xl hover:bg-white/[0.04] transition-colors w-full p-1 -ml-1 focus:outline-none focus:ring-2 focus:ring-amber-400/40 touch-manipulation"
+                onClick={cycleLanguage}
+                onKeyDown={(e) => e.key === 'Enter' && cycleLanguage()}
+                role="button"
+                tabIndex={0}
+                aria-label="Switch greeting language"
+                title="Tap to switch language"
+              >
+                <AnimatePresence mode="popLayout">
+                  <motion.div
+                    key={currentGreeting.text}
+                    initial={{ opacity: 0, y: 16, scale: 0.96 }}
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    exit={{ opacity: 0, y: -16, scale: 0.96 }}
+                    transition={{ type: 'spring', stiffness: 320, damping: 22 }}
+                    className="flex flex-col gap-1.5 min-w-0"
+                  >
+                    <h1 className="text-2xl xs:text-3xl sm:text-4xl md:text-5xl font-black text-white leading-tight drop-shadow-md flex flex-wrap items-center gap-x-2.5">
+                      <span className="text-2xl xs:text-3xl sm:text-4xl md:text-5xl">{currentGreeting.emoji}</span>
+                      <span>{currentGreeting.text},</span>
+                      <span className="bg-gradient-to-r from-amber-300 via-yellow-200 to-amber-200 bg-clip-text text-transparent">
+                        {firstName}!
+                      </span>
+                    </h1>
 
-                      <div className="flex items-center gap-2 mt-0.5">
-                        <span className="inline-flex items-center gap-1 text-[9px] sm:text-[10px] font-bold tracking-wider uppercase bg-white/10 text-amber-200 border border-white/15 px-2 py-0.5 rounded-full backdrop-blur-sm">
-                          <span className="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse" />
-                          {currentGreeting.lang}
-                        </span>
-                        <span className="text-[9px] sm:text-[10px] text-white/40 font-medium">Tap to change</span>
-                      </div>
-                    </motion.div>
-                  </AnimatePresence>
-                </div>
+                    <div className="flex items-center gap-2.5 mt-1">
+                      <span className="inline-flex items-center gap-1.5 text-[10px] sm:text-xs font-black tracking-wider uppercase bg-white/10 text-amber-200 border border-white/20 px-2.5 py-0.5 rounded-full backdrop-blur-sm">
+                        <span className="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse" />
+                        {currentGreeting.lang}
+                      </span>
+                      <span className="text-[10px] sm:text-xs text-white/50 font-medium">Tap to change language</span>
+                    </div>
+                  </motion.div>
+                </AnimatePresence>
               </div>
 
               {/* Status Chips */}
-              <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 pt-1">
+              <div className="flex flex-wrap items-center gap-2 pt-1">
                 {[
                   { icon: Activity,   label: 'All systems operational', color: 'text-emerald-300', bg: 'bg-emerald-400/10 border-emerald-400/20' },
                   { icon: TrendingUp, label: 'Real-time sync active',   color: 'text-blue-300',    bg: 'bg-blue-400/10 border-blue-400/20' },
                   { icon: Zap,        label: 'Optimal performance',     color: 'text-amber-300',   bg: 'bg-amber-400/10 border-amber-400/20' },
                 ].map(({ icon: Icon, label, color, bg }) => (
-                  <div key={label} className={cn('flex items-center gap-1 px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full border text-[9px] sm:text-[10px] font-semibold', bg, color)}>
-                    <Icon className={cn('h-2.5 w-2.5 sm:h-3 sm:w-3 shrink-0', color)} />
-                    <span className="text-white/80">{label}</span>
+                  <div key={label} className={cn('flex items-center gap-1.5 px-2.5 sm:px-3 py-1 rounded-full border text-[10px] sm:text-xs font-semibold', bg, color)}>
+                    <Icon className={cn('h-3 w-3 shrink-0', color)} />
+                    <span className="text-white/85">{label}</span>
                   </div>
                 ))}
               </div>
             </div>
 
-            {/* RIGHT: METRIC CLOCK TILES */}
-            <div className="grid grid-cols-3 lg:grid-cols-1 gap-1.5 sm:gap-2 lg:w-48 shrink-0">
-              <ClockTile icon={Calendar} label="Date">
-                <span className="text-[11px] sm:text-xs block truncate">{dateShort}</span>
+            {/* RIGHT: EXPANDED METRIC CLOCK TILES (5 COLS) */}
+            <div className="lg:col-span-5 flex flex-row lg:flex-col gap-2 sm:gap-3 w-full shrink-0">
+              <ClockTile icon={Calendar} label="Academic Date">
+                <span className="text-xs sm:text-sm md:text-base font-bold block truncate">{dateLong}</span>
               </ClockTile>
 
-              <ClockTile icon={Clock} label="Time">
-                <span className="flex items-baseline gap-1">
-                  <span className="font-mono text-[11px] sm:text-sm tracking-tight">{timeShort.time}</span>
-                  <span className="text-[8.5px] sm:text-[10px] font-black text-amber-300">{timeShort.period}</span>
+              <ClockTile icon={Clock} label="System Time">
+                <span className="flex items-baseline gap-1.5">
+                  <span className="font-mono text-xs sm:text-sm md:text-base tracking-tight">{timeShort.time}</span>
+                  <span className="text-[10px] sm:text-xs font-black text-amber-300">{timeShort.period}</span>
                 </span>
               </ClockTile>
 
-              <ClockTile icon={Timer} label="Online" accent onReset={handleResetSession}>
-                <span className="font-mono text-[11px] sm:text-xs block truncate">{onlineShort}</span>
+              <ClockTile icon={Timer} label="Active Session" accent onReset={handleResetSession}>
+                <span className="font-mono text-xs sm:text-sm md:text-base font-bold block truncate">{onlineShort}</span>
               </ClockTile>
             </div>
           </div>
 
-          {/* QUOTE FOOTER RIBBON */}
-          <div className="border-t border-white/10 bg-white/[0.03] backdrop-blur-md px-3.5 sm:px-6 py-2.5 sm:py-3">
+          {/* 3. FULL-WIDTH QUOTE FOOTER RIBBON */}
+          <div className="border-t border-white/10 bg-white/[0.04] backdrop-blur-md px-4 sm:px-7 py-3 sm:py-3.5">
             <AnimatePresence mode="wait">
               <motion.div
                 key={`${period}-${quoteIndex}`}
@@ -613,26 +605,26 @@ export function AdminBanner({ className, onDismiss, userName, userId, termInfo }
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -4 }}
                 transition={{ duration: 0.25 }}
-                className="flex items-start gap-2.5 sm:gap-3"
+                className="flex items-start gap-3"
               >
-                <div className="h-6 w-6 rounded-md bg-amber-400/15 border border-amber-300/20 flex items-center justify-center shrink-0 mt-0.5">
-                  <Quote className="h-3 w-3 text-amber-300" />
+                <div className="h-6 w-6 sm:h-7 sm:w-7 rounded-md bg-amber-400/15 border border-amber-300/25 flex items-center justify-center shrink-0 mt-0.5">
+                  <Quote className="h-3 w-3 sm:h-3.5 sm:w-3.5 text-amber-300" />
                 </div>
                 <div className="flex-1 min-w-0">
-                  <p className="text-[11px] sm:text-[12.5px] text-blue-50/90 italic leading-snug">
+                  <p className="text-xs sm:text-[13.5px] text-blue-50/90 italic leading-snug">
                     &ldquo;{quote.text}&rdquo;
                   </p>
-                  <div className="flex items-center justify-between mt-1.5 flex-wrap gap-2">
-                    <div className="flex items-center gap-1.5 truncate">
-                      <p className="text-[9.5px] sm:text-[10px] font-bold text-amber-200/80 truncate">— {quote.author}</p>
-                      <span className="text-white/30 text-[9px]">&bull;</span>
-                      <p className="text-[8.5px] sm:text-[9px] text-blue-300/60 font-medium truncate">{quote.role}</p>
+                  <div className="flex items-center justify-between mt-2 flex-wrap gap-2">
+                    <div className="flex items-center gap-2 truncate">
+                      <p className="text-[10px] sm:text-xs font-bold text-amber-200/90 truncate">— {quote.author}</p>
+                      <span className="text-white/30 text-[10px]">&bull;</span>
+                      <p className="text-[9px] sm:text-[11px] text-blue-300/70 font-medium truncate">{quote.role}</p>
                     </div>
                     <button
                       onClick={() => setQuoteIndex(i => i + 1)}
-                      className="flex items-center gap-1 px-2 py-0.5 rounded text-[9px] sm:text-[10px] font-semibold border border-white/10 hover:border-white/25 text-white/50 hover:text-white hover:bg-white/10 transition-colors shrink-0 touch-manipulation"
+                      className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[10px] sm:text-xs font-semibold border border-white/15 hover:border-white/30 text-white/60 hover:text-white hover:bg-white/10 transition-colors shrink-0 touch-manipulation"
                     >
-                      <RefreshCw className="w-2.5 h-2.5" />
+                      <RefreshCw className="w-3 h-3" />
                       <span>New quote</span>
                     </button>
                   </div>
@@ -643,7 +635,7 @@ export function AdminBanner({ className, onDismiss, userName, userId, termInfo }
         </div>
 
         {/* Bottom accent glow bar */}
-        <div className="h-0.5 bg-gradient-to-r from-amber-500 via-amber-300 to-yellow-200" />
+        <div className="h-1 bg-gradient-to-r from-amber-500 via-amber-300 to-yellow-200" />
       </div>
 
       {/* Alert strips */}
