@@ -11,13 +11,13 @@ import {
   X, ChevronRight, Info, CheckCircle, AlertCircle, AlertTriangle,
   Shield, Activity, TrendingUp, Zap, Sun, Moon, Sunset, Sunrise,
   Calendar, Clock, Timer, Quote, GraduationCap, RefreshCw,
-  BookOpen, Users, Sparkles, RotateCcw,
+  BookOpen, Users, Sparkles, RotateCcw, Check
 } from 'lucide-react'
 import { supabase } from '@/lib/supabase/client'
 
 // ── Types ──────────────────────────────────────────────────────────────────────
-type BannerType  = 'info' | 'success' | 'warning' | 'error'
-type TimePeriod  = 'dawn' | 'morning' | 'midday' | 'afternoon' | 'evening' | 'night'
+type BannerType = 'info' | 'success' | 'warning' | 'error'
+type TimePeriod = 'dawn' | 'morning' | 'midday' | 'afternoon' | 'evening' | 'night'
 
 interface BannerMessage {
   id: string
@@ -74,7 +74,7 @@ export function resetAdminSession(userId?: string) {
   } catch {}
 }
 
-// ── Quote bank (unchanged) ─────────────────────────────────────────────────────
+// ── Quote bank ─────────────────────────────────────────────────────────────────
 const QUOTE_BANK: Record<TimePeriod, Array<{ text: string; author: string; role: string }>> = {
   dawn: [
     { text: 'The secret of getting ahead is getting started. Each dawn is a new canvas — paint it with purpose.', author: 'Mark Twain', role: 'Author & Philosopher' },
@@ -114,7 +114,7 @@ const QUOTE_BANK: Record<TimePeriod, Array<{ text: string; author: string; role:
   ],
 }
 
-// ── 12 Nigerian Language Greetings (mirrors StaffWelcomeBanner) ────────────────
+// ── 12 Nigerian Language Greetings ─────────────────────────────────────────────
 interface GreetingItem {
   text: string
   emoji: string
@@ -174,10 +174,10 @@ const BANNER_CFG: Record<BannerType, {
   pill: string; action: string; Icon: React.ElementType
   bar: string
 }> = {
-  info:    { bg: 'bg-blue-50/80',    border: 'border-blue-200/70',    text: 'text-blue-800',    icon: 'text-blue-500',    pill: 'bg-blue-100 text-blue-700',    action: 'bg-blue-100 hover:bg-blue-200 text-blue-800',    Icon: Info,          bar: 'bg-blue-500'    },
-  success: { bg: 'bg-emerald-50/80', border: 'border-emerald-200/70', text: 'text-emerald-800', icon: 'text-emerald-500', pill: 'bg-emerald-100 text-emerald-700', action: 'bg-emerald-100 hover:bg-emerald-200 text-emerald-800', Icon: CheckCircle,   bar: 'bg-emerald-500' },
-  warning: { bg: 'bg-amber-50/80',   border: 'border-amber-200/70',   text: 'text-amber-800',   icon: 'text-amber-500',   pill: 'bg-amber-100 text-amber-700',   action: 'bg-amber-100 hover:bg-amber-200 text-amber-800',   Icon: AlertTriangle, bar: 'bg-amber-500'   },
-  error:   { bg: 'bg-red-50/80',     border: 'border-red-200/70',     text: 'text-red-800',     icon: 'text-red-500',     pill: 'bg-red-100 text-red-700',     action: 'bg-red-100 hover:bg-red-200 text-red-800',     Icon: AlertCircle,   bar: 'bg-red-500'     },
+  info:    { bg: 'bg-blue-50/90',    border: 'border-blue-200/80',    text: 'text-blue-900',    icon: 'text-blue-600',    pill: 'bg-blue-100 text-blue-700',    action: 'bg-blue-100 hover:bg-blue-200 text-blue-800',    Icon: Info,          bar: 'bg-blue-500'    },
+  success: { bg: 'bg-emerald-50/90', border: 'border-emerald-200/80', text: 'text-emerald-900', icon: 'text-emerald-600', pill: 'bg-emerald-100 text-emerald-700', action: 'bg-emerald-100 hover:bg-emerald-200 text-emerald-800', Icon: CheckCircle,   bar: 'bg-emerald-500' },
+  warning: { bg: 'bg-amber-50/90',   border: 'border-amber-200/80',   text: 'text-amber-900',   icon: 'text-amber-600',   pill: 'bg-amber-100 text-amber-700',   action: 'bg-amber-100 hover:bg-amber-200 text-amber-800',   Icon: AlertTriangle, bar: 'bg-amber-500'   },
+  error:   { bg: 'bg-red-50/90',     border: 'border-red-200/80',     text: 'text-red-900',     icon: 'text-red-600',     pill: 'bg-red-100 text-red-700',     action: 'bg-red-100 hover:bg-red-200 text-red-800',     Icon: AlertCircle,   bar: 'bg-red-500'     },
 }
 
 // ── Helpers ────────────────────────────────────────────────────────────────────
@@ -189,16 +189,19 @@ function getTimePeriod(h: number): TimePeriod {
   if (h >= 17 && h < 21) return 'evening'
   return 'night'
 }
+
 function getDayOfYear() {
   const n = new Date()
   return Math.floor((n.getTime() - new Date(n.getFullYear(), 0, 0).getTime()) / 86_400_000)
 }
+
 function getGreetingIcon(h: number) {
   if (h >= 5 && h < 12) return Sunrise
   if (h >= 12 && h < 17) return Sun
   if (h >= 17 && h < 21) return Sunset
   return Moon
 }
+
 function fmt12(date: Date, withSec = false) {
   let h = date.getHours()
   const m = String(date.getMinutes()).padStart(2, '0')
@@ -212,6 +215,7 @@ function fmt12(date: Date, withSec = false) {
     period,
   }
 }
+
 function formatTerm(term: string): string {
   if (!term) return 'Current Term'
   const c = term.toLowerCase().trim()
@@ -225,13 +229,13 @@ function formatTerm(term: string): string {
 function LivePulse() {
   return (
     <span className="relative flex h-2 w-2">
-      <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-60" />
+      <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
       <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-400" />
     </span>
   )
 }
 
-// ── Clock tile ─────────────────────────────────────────────────────────────────
+// ── Clock Tile ─────────────────────────────────────────────────────────────────
 function ClockTile({
   icon: Icon,
   label,
@@ -247,37 +251,39 @@ function ClockTile({
 }) {
   return (
     <div className={cn(
-      'relative flex flex-col gap-1 rounded-xl border px-3 py-2.5 backdrop-blur-sm group',
+      'relative flex flex-col justify-between rounded-lg sm:rounded-xl border p-2 sm:p-2.5 backdrop-blur-md transition-all duration-200 group min-w-0',
       accent
-        ? 'border-amber-300/25 bg-gradient-to-br from-amber-400/12 via-amber-300/6 to-transparent'
-        : 'border-white/10 bg-white/6',
+        ? 'border-amber-300/30 bg-gradient-to-br from-amber-400/15 via-amber-300/8 to-transparent shadow-xs'
+        : 'border-white/10 bg-white/[0.05] hover:bg-white/[0.08]',
     )}>
-      <div className="flex items-center gap-1.5">
-        <Icon className={cn('h-3 w-3 shrink-0', accent ? 'text-amber-300' : 'text-blue-300/70')} />
-        <span className={cn('text-[9px] font-black uppercase tracking-widest', accent ? 'text-amber-200/70' : 'text-blue-200/55')}>
-          {label}
-        </span>
+      <div className="flex items-center justify-between gap-1">
+        <div className="flex items-center gap-1 sm:gap-1.5 min-w-0">
+          <Icon className={cn('h-2.5 w-2.5 sm:h-3 sm:w-3 shrink-0', accent ? 'text-amber-300' : 'text-blue-300/80')} />
+          <span className={cn('text-[8px] sm:text-[9.5px] font-black uppercase tracking-widest truncate', accent ? 'text-amber-200/90' : 'text-blue-200/70')}>
+            {label}
+          </span>
+        </div>
         {onReset && (
           <button
             type="button"
             onClick={onReset}
             title="Reset session timer"
-            className="ml-auto opacity-0 group-hover:opacity-100 transition-opacity
-                       w-4 h-4 rounded flex items-center justify-center
-                       hover:bg-white/10 text-white/40 hover:text-white/80"
+            className="opacity-70 group-hover:opacity-100 transition-opacity p-0.5 rounded hover:bg-white/10 text-white/50 hover:text-white"
           >
             <RotateCcw className="w-2.5 h-2.5" />
           </button>
         )}
       </div>
-      <div className="text-white font-bold tabular-nums leading-none">{children}</div>
+      <div className="text-white font-bold tabular-nums leading-tight mt-1 truncate">
+        {children}
+      </div>
     </div>
   )
 }
 
 // ── Alert strip ────────────────────────────────────────────────────────────────
 function BannerStrip({ banner, onDismiss }: { banner: BannerMessage; onDismiss: (id: string) => void }) {
-  const cfg  = BANNER_CFG[banner.type]
+  const cfg = BANNER_CFG[banner.type]
   const Icon = cfg.Icon
   return (
     <motion.div
@@ -286,27 +292,27 @@ function BannerStrip({ banner, onDismiss }: { banner: BannerMessage; onDismiss: 
       animate={{ opacity: 1, height: 'auto' }}
       exit={{ opacity: 0, height: 0 }}
       transition={{ duration: 0.25, ease: 'easeInOut' }}
-      className={cn('overflow-hidden rounded-xl border backdrop-blur-sm', cfg.bg, cfg.border)}
+      className={cn('overflow-hidden rounded-xl border backdrop-blur-md shadow-xs w-full max-w-full', cfg.bg, cfg.border)}
     >
       <div className="flex">
         <div className={cn('w-1 shrink-0 rounded-l-xl', cfg.bar)} />
-        <div className="flex items-start gap-3 px-4 py-3 flex-1 min-w-0">
+        <div className="flex items-start gap-2.5 sm:gap-3 px-3.5 sm:px-4 py-2.5 sm:py-3 flex-1 min-w-0">
           <Icon className={cn('w-4 h-4 shrink-0 mt-0.5', cfg.icon)} />
           <div className="flex-1 min-w-0">
-            <div className="flex items-center gap-2 flex-wrap">
-              <span className={cn('text-[9px] font-black uppercase tracking-widest px-2 py-0.5 rounded-full', cfg.pill)}>
+            <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
+              <span className={cn('text-[8px] sm:text-[9px] font-black uppercase tracking-widest px-2 py-0.5 rounded-full', cfg.pill)}>
                 {banner.type}
               </span>
-              <p className={cn('text-[12px] font-bold', cfg.text)}>{banner.title}</p>
+              <p className={cn('text-xs sm:text-[13px] font-bold', cfg.text)}>{banner.title}</p>
             </div>
-            <p className={cn('text-[11px] mt-0.5 leading-relaxed opacity-75', cfg.text)}>
+            <p className={cn('text-[11px] sm:text-xs mt-0.5 leading-relaxed opacity-85', cfg.text)}>
               {banner.message}
             </p>
             {banner.action && (
               <button
                 onClick={() => (window.location.href = banner.action!.href)}
                 className={cn(
-                  'inline-flex items-center gap-1 mt-2 px-3 py-1.5 rounded-lg text-[11px] font-semibold transition-colors',
+                  'inline-flex items-center gap-1 mt-2 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors shadow-2xs',
                   cfg.action,
                 )}
               >
@@ -319,8 +325,8 @@ function BannerStrip({ banner, onDismiss }: { banner: BannerMessage; onDismiss: 
             <button
               onClick={() => onDismiss(banner.id)}
               className={cn(
-                'shrink-0 w-6 h-6 rounded-lg flex items-center justify-center opacity-50 hover:opacity-100',
-                'hover:bg-black/8 transition-all duration-150', cfg.text,
+                'shrink-0 w-6 h-6 rounded-lg flex items-center justify-center opacity-60 hover:opacity-100',
+                'hover:bg-black/10 transition-all duration-150', cfg.text,
               )}
             >
               <X className="w-3.5 h-3.5" />
@@ -339,14 +345,12 @@ export function AdminBanner({ className, onDismiss, userName, userId, termInfo }
   const [quoteIndex,   setQuoteIndex]   = useState(0)
   const [banners,      setBanners]      = useState<BannerMessage[]>([])
   const [dismissedIds, setDismissedIds] = useState<Set<string>>(new Set())
-  const [greetingIndex, setGreetingIndex] = useState(0)   // 👈 NEW
+  const [greetingIndex, setGreetingIndex] = useState(0)
   const initialised = useRef(false)
 
   const firstName = (userName?.split(' ')[0] || 'Admin')
 
-  // ── Persistent session clock ────────────────────────────────────────────────
-  // On mount: read stored session start; if none, create one.
-  // Auto-restart if stored session is older than MAX_SESSION_HOURS (12h).
+  // Persistent session clock
   useEffect(() => {
     const existing = readSessionStart(userId)
     const nowDate = new Date()
@@ -368,7 +372,6 @@ export function AdminBanner({ className, onDismiss, userName, userId, termInfo }
     return () => clearInterval(tick)
   }, [userId])
 
-  // Handle user switch (logout → different login) — restart timer for new user
   useEffect(() => {
     if (!userId) return
     const existing = readSessionStart(userId)
@@ -381,14 +384,12 @@ export function AdminBanner({ className, onDismiss, userName, userId, termInfo }
     }
   }, [userId])
 
-  // Manual reset handler
   const handleResetSession = useCallback(() => {
     const fresh = new Date()
     writeSessionStart(userId, fresh)
     setSessionStart(fresh)
   }, [userId])
 
-  // Load banners
   useEffect(() => {
     if (initialised.current) return
     initialised.current = true
@@ -403,8 +404,8 @@ export function AdminBanner({ className, onDismiss, userName, userId, termInfo }
         const term    = data?.current_term    || 'First'
         const session = data?.current_session || '2024/2025'
         const all: BannerMessage[] = [
-          { id: 'term-notice', title: `${formatTerm(term)} · ${session}`, message: `Welcome to ${formatTerm(term)} of the ${session} academic session. Ensure all records are up to date.`, type: 'info', dismissible: true },
-          { id: 'reports-due', title: 'Report Cards Pending', message: 'Report cards are due for generation. Visit the Broad Sheet to review scores before publishing.', type: 'warning', dismissible: true, action: { label: 'Open Broad Sheet', href: '/admin/broad-sheet' } },
+          { id: 'term-notice', title: `${formatTerm(term)} · ${session}`, message: `Welcome to ${formatTerm(term)} of the ${session} academic session. Ensure all broad sheets & score records are up to date.`, type: 'info', dismissible: true },
+          { id: 'reports-due', title: 'Terminal Assessment In Progress', message: 'Report cards are due for evaluation. Review broad sheets before publishing to student portals.', type: 'warning', dismissible: true, action: { label: 'Open Broad Sheet', href: '/admin/broad-sheet' } },
         ]
         setBanners(all.filter(b => !savedSet.has(b.id)))
       } catch {}
@@ -412,15 +413,11 @@ export function AdminBanner({ className, onDismiss, userName, userId, termInfo }
     load()
   }, [])
 
-  // Derived
-  const hour         = now.getHours()
-  const period       = useMemo(() => getTimePeriod(hour), [hour])
-  const GreetIcon    = useMemo(() => getGreetingIcon(hour), [hour])
-
-  // 👇 NEW — 12 Nigerian language greetings, bucketed by time-of-day
+  const hour = now.getHours()
+  const period = useMemo(() => getTimePeriod(hour), [hour])
+  const GreetIcon = useMemo(() => getGreetingIcon(hour), [hour])
   const greetingsList = useMemo(() => getGreetingsList(hour), [hour])
 
-  // 👇 NEW — auto-rotate language every 4.5s
   useEffect(() => {
     const timer = setInterval(() => {
       setGreetingIndex((prev) => (prev + 1) % greetingsList.length)
@@ -428,33 +425,34 @@ export function AdminBanner({ className, onDismiss, userName, userId, termInfo }
     return () => clearInterval(timer)
   }, [greetingsList.length])
 
-  // 👇 NEW — tap-to-cycle
   const cycleLanguage = () => {
     setGreetingIndex((prev) => (prev + 1) % greetingsList.length)
   }
 
   const currentGreeting = greetingsList[greetingIndex] ?? greetingsList[0]
-
-  const greeting     = useMemo(() => hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : hour < 21 ? 'Good evening' : 'Good night', [hour])
-  const quote        = useMemo(() => { const p = QUOTE_BANK[period]; return p[(getDayOfYear() + quoteIndex) % p.length] }, [period, quoteIndex])
-  const timeFull     = useMemo(() => fmt12(now, true),  [now])
-  const timeShort    = useMemo(() => fmt12(now, false), [now])
-  const dateLong     = useMemo(() => now.toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }), [now])
-  const dateShort    = useMemo(() => now.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' }), [now])
-  const onlineFull   = useMemo(() => {
+  const greeting = useMemo(() => hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : hour < 21 ? 'Good evening' : 'Good night', [hour])
+  const quote = useMemo(() => { const p = QUOTE_BANK[period]; return p[(getDayOfYear() + quoteIndex) % p.length] }, [period, quoteIndex])
+  const timeFull = useMemo(() => fmt12(now, true),  [now])
+  const timeShort = useMemo(() => fmt12(now, false), [now])
+  const dateLong = useMemo(() => now.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }), [now])
+  const dateShort = useMemo(() => now.toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' }), [now])
+  
+  const onlineFull = useMemo(() => {
     if (!sessionStart) return '00:00:00'
     const t = Math.max(0, Math.floor((now.getTime() - sessionStart.getTime()) / 1000))
     return [Math.floor(t/3600), Math.floor((t%3600)/60), t%60].map(n => String(n).padStart(2,'0')).join(':')
   }, [now, sessionStart])
-  const onlineShort  = useMemo(() => {
+
+  const onlineShort = useMemo(() => {
     if (!sessionStart) return '0m'
     const t = Math.max(0, Math.floor((now.getTime() - sessionStart.getTime()) / 1000))
     const h = Math.floor(t/3600), m = Math.floor((t%3600)/60)
     return h > 0 ? `${h}h ${m}m` : `${m}m`
   }, [now, sessionStart])
+
   const academicInfo = useMemo(() => termInfo?.term
     ? { term: formatTerm(termInfo.term), session: termInfo.session }
-    : { term: 'Loading…', session: '' }, [termInfo])
+    : { term: 'Current Term', session: '2026/2027' }, [termInfo])
 
   const handleDismiss = useCallback((id: string) => {
     setDismissedIds(prev => {
@@ -470,171 +468,172 @@ export function AdminBanner({ className, onDismiss, userName, userId, termInfo }
   }, [onDismiss])
 
   return (
-    <div className={cn('space-y-2.5', className)}>
-      {/* HERO BANNER */}
+    <div className={cn('w-full max-w-full min-w-0 space-y-2.5 box-border', className)}>
+      {/* ═══ EXECUTIVE HERO BANNER ═══ */}
       <div
-        className="relative w-full overflow-hidden rounded-2xl shadow-lg ring-1 ring-white/10"
+        className="relative w-full max-w-full overflow-hidden rounded-xl sm:rounded-2xl shadow-md sm:shadow-xl border border-white/10"
         style={{
-          background: 'linear-gradient(135deg, #050f24 0%, #0a2050 45%, #0f3070 75%, #1a4a9a 100%)',
+          background: 'linear-gradient(135deg, #030a1c 0%, #081942 40%, #0d2864 75%, #153e8a 100%)',
           isolation: 'isolate',
         }}
       >
-        <div className="absolute inset-0 pointer-events-none overflow-hidden">
-          <div className="absolute -top-24 -right-24 w-80 h-80 rounded-full bg-blue-500/10 blur-3xl" />
-          <div className="absolute -bottom-16 -left-16 w-60 h-60 rounded-full bg-indigo-600/10 blur-3xl" />
-          <div className="absolute top-0 left-1/2 -translate-x-1/2 w-full h-px bg-gradient-to-r from-transparent via-white/10 to-transparent" />
+        {/* Ambient mesh glows */}
+        <div className="absolute inset-0 pointer-events-none overflow-hidden" aria-hidden="true">
+          <div className="absolute -top-20 -right-20 w-80 h-80 rounded-full bg-blue-500/15 blur-3xl" />
+          <div className="absolute -bottom-20 -left-20 w-80 h-80 rounded-full bg-indigo-600/15 blur-3xl" />
+          <div className="absolute top-0 left-1/2 -translate-x-1/2 w-full h-px bg-gradient-to-r from-transparent via-white/20 to-transparent" />
         </div>
 
-        <div className="relative z-10">
+        <div className="relative z-10 w-full">
+          
           {/* TOP BAR */}
-          <div className="flex items-center justify-between px-5 pt-4 pb-0">
-            <div className="flex items-center gap-2">
-              <div className="h-7 w-7 rounded-lg bg-white/10 border border-white/15 flex items-center justify-center">
-                <Shield className="h-3.5 w-3.5 text-amber-300" />
+          <div className="flex items-center justify-between px-3.5 sm:px-6 pt-3 sm:pt-4 pb-2 border-b border-white/10">
+            <div className="flex items-center gap-2 min-w-0">
+              <div className="h-6 w-6 sm:h-7 sm:w-7 rounded-lg bg-white/10 border border-white/15 flex items-center justify-center shrink-0">
+                <Shield className="h-3 w-3 sm:h-3.5 sm:w-3.5 text-amber-300" />
               </div>
-              <div>
-                <p className="text-[10px] font-black uppercase tracking-[0.15em] text-blue-200/70 leading-none">
+              <div className="min-w-0">
+                <p className="text-[9px] sm:text-[10px] font-black uppercase tracking-[0.15em] text-blue-200/80 leading-none truncate">
                   Admin Portal
                 </p>
                 <div className="flex items-center gap-1 mt-0.5">
-                  <GraduationCap className="h-2.5 w-2.5 text-blue-300/50" />
-                  <p className="text-[10px] text-blue-300/60 font-semibold">
+                  <GraduationCap className="h-2.5 w-2.5 text-blue-300/60 shrink-0" />
+                  <p className="text-[9px] sm:text-[10px] text-blue-300/75 font-semibold truncate">
                     {academicInfo.term}{academicInfo.session ? ` · ${academicInfo.session}` : ''}
                   </p>
                 </div>
               </div>
             </div>
 
-            <div className="flex items-center gap-3">
-              <div className="hidden sm:flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/8 border border-white/10">
-                <BookOpen className="h-3 w-3 text-blue-300/70" />
-                <span className="text-[10px] font-semibold text-blue-200/70">{academicInfo.term}</span>
+            <div className="flex items-center gap-2 shrink-0">
+              <div className="hidden md:flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/10 border border-white/10">
+                <BookOpen className="h-3 w-3 text-blue-300" />
+                <span className="text-[10px] font-semibold text-blue-100">{academicInfo.term}</span>
               </div>
-              <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-400/10 border border-emerald-400/25">
+              <div className="flex items-center gap-1.5 px-2.5 py-0.5 sm:py-1 rounded-full bg-emerald-400/15 border border-emerald-400/30">
                 <LivePulse />
-                <span className="text-[10px] font-black text-emerald-300 uppercase tracking-wider">Live</span>
+                <span className="text-[9px] sm:text-[10px] font-black text-emerald-300 uppercase tracking-wider">Live</span>
               </div>
             </div>
           </div>
 
-          {/* MAIN CONTENT */}
-          <div className="grid grid-cols-1 md:grid-cols-[1fr_auto] gap-4 px-5 py-5">
-            <div className="flex flex-col justify-center gap-2 min-w-0">
-              <div className="flex items-center gap-2">
-                <div className="h-6 w-6 rounded-lg bg-amber-400/15 border border-amber-300/20 flex items-center justify-center shrink-0">
-                  <GreetIcon className="h-3.5 w-3.5 text-amber-300" />
+          {/* MAIN HERO CONTENT */}
+          <div className="grid grid-cols-1 lg:grid-cols-[1fr_auto] gap-3.5 sm:gap-6 p-3.5 sm:p-6">
+            
+            {/* LEFT: GREETING & STATUS BADGES */}
+            <div className="flex flex-col justify-between gap-3 min-w-0">
+              
+              <div className="space-y-1 sm:space-y-1.5 min-w-0">
+                <div className="flex items-center gap-1.5">
+                  <div className="h-5 w-5 sm:h-6 sm:w-6 rounded-md bg-amber-400/15 border border-amber-300/20 flex items-center justify-center shrink-0">
+                    <GreetIcon className="h-3 w-3 sm:h-3.5 sm:w-3.5 text-amber-300" />
+                  </div>
+                  <span className="text-[11px] sm:text-xs text-blue-100/80 font-medium capitalize">{greeting}</span>
                 </div>
-                <span className="text-[12px] text-blue-100/70 font-medium">{greeting}</span>
+
+                {/* Rotating Nigerian-Language Greeting (Tap to cycle) */}
+                <div
+                  className="flex flex-col justify-center cursor-pointer select-none rounded-lg hover:bg-white/5 transition-colors w-full p-1 -ml-1 focus:outline-none focus:ring-1 focus:ring-amber-400/40 touch-manipulation"
+                  onClick={cycleLanguage}
+                  onKeyDown={(e) => e.key === 'Enter' && cycleLanguage()}
+                  role="button"
+                  tabIndex={0}
+                  aria-label="Switch greeting language"
+                  title="Tap to switch language"
+                >
+                  <AnimatePresence mode="popLayout">
+                    <motion.div
+                      key={currentGreeting.text}
+                      initial={{ opacity: 0, y: 18, scale: 0.95 }}
+                      animate={{ opacity: 1, y: 0, scale: 1 }}
+                      exit={{ opacity: 0, y: -18, scale: 0.95 }}
+                      transition={{ type: 'spring', stiffness: 300, damping: 20 }}
+                      className="flex flex-col gap-1 min-w-0"
+                    >
+                      <h1 className="text-xl xs:text-2xl sm:text-3xl md:text-4xl font-black text-white leading-tight drop-shadow-md flex flex-wrap items-center gap-x-2">
+                        <span className="text-xl xs:text-2xl sm:text-3xl">{currentGreeting.emoji}</span>
+                        <span>{currentGreeting.text},</span>
+                        <span className="bg-gradient-to-r from-amber-300 via-yellow-200 to-amber-200 bg-clip-text text-transparent">
+                          {firstName}!
+                        </span>
+                      </h1>
+
+                      <div className="flex items-center gap-2 mt-0.5">
+                        <span className="inline-flex items-center gap-1 text-[9px] sm:text-[10px] font-bold tracking-wider uppercase bg-white/10 text-amber-200 border border-white/15 px-2 py-0.5 rounded-full backdrop-blur-sm">
+                          <span className="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse" />
+                          {currentGreeting.lang}
+                        </span>
+                        <span className="text-[9px] sm:text-[10px] text-white/40 font-medium">Tap to change</span>
+                      </div>
+                    </motion.div>
+                  </AnimatePresence>
+                </div>
               </div>
 
-              {/* 👇 REPLACED: Now uses rotating Nigerian-language greeting with tap-to-cycle */}
-              <div
-                className="min-h-[64px] sm:min-h-[72px] flex flex-col justify-center cursor-pointer select-none rounded-lg hover:bg-white/5 transition-colors w-fit p-1 -ml-1 focus:outline-none focus:ring-2 focus:ring-amber-400/40"
-                onClick={cycleLanguage}
-                onKeyDown={(e) => e.key === 'Enter' && cycleLanguage()}
-                role="button"
-                tabIndex={0}
-                aria-label="Switch greeting language"
-                title="Tap to switch language"
-              >
-                <AnimatePresence mode="popLayout">
-                  <motion.div
-                    key={currentGreeting.text}
-                    initial={{ opacity: 0, y: 28, rotateX: -50, scale: 0.9 }}
-                    animate={{ opacity: 1, y: 0, rotateX: 0, scale: 1 }}
-                    exit={{ opacity: 0, y: -28, rotateX: 50, scale: 0.9 }}
-                    transition={{ type: 'spring', stiffness: 280, damping: 18, mass: 0.8 }}
-                    className="flex flex-col gap-1"
-                    style={{ transformOrigin: 'center center' }}
-                  >
-                    <h1 className="text-2xl sm:text-3xl font-black text-white leading-tight drop-shadow-md flex flex-wrap items-center gap-x-2">
-                      <span className="text-2xl sm:text-3xl">{currentGreeting.emoji}</span>
-                      <span>{currentGreeting.text},</span>
-                      <span className="bg-gradient-to-r from-amber-300 via-yellow-200 to-amber-200 bg-clip-text text-transparent">
-                        {firstName}!
-                      </span>
-                    </h1>
-
-                    <div className="flex items-center gap-1.5 flex-wrap">
-                      <span className="inline-flex items-center gap-1 text-[10px] font-medium tracking-wide uppercase bg-white/10 text-amber-200/90 border border-white/10 px-2 py-0.5 rounded-full backdrop-blur-sm">
-                        <span className="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse" />
-                        {currentGreeting.lang}
-                      </span>
-                      <span className="text-[10px] text-white/40 hidden sm:inline">tap to change</span>
-                    </div>
-                  </motion.div>
-                </AnimatePresence>
-              </div>
-
-              <div className="flex flex-wrap items-center gap-2 mt-1">
+              {/* Status Chips */}
+              <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 pt-1">
                 {[
-                  { icon: Activity,  label: 'All systems operational', color: 'text-emerald-300', bg: 'bg-emerald-400/10 border-emerald-400/20' },
-                  { icon: TrendingUp, label: 'Real-time sync active',  color: 'text-blue-300',    bg: 'bg-blue-400/10 border-blue-400/20' },
-                  { icon: Zap,        label: 'Optimal performance',    color: 'text-amber-300',   bg: 'bg-amber-400/10 border-amber-400/20' },
+                  { icon: Activity,   label: 'All systems operational', color: 'text-emerald-300', bg: 'bg-emerald-400/10 border-emerald-400/20' },
+                  { icon: TrendingUp, label: 'Real-time sync active',   color: 'text-blue-300',    bg: 'bg-blue-400/10 border-blue-400/20' },
+                  { icon: Zap,        label: 'Optimal performance',     color: 'text-amber-300',   bg: 'bg-amber-400/10 border-amber-400/20' },
                 ].map(({ icon: Icon, label, color, bg }) => (
-                  <div key={label} className={cn('flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-[10px] font-semibold', bg, color)}>
-                    <Icon className={cn('h-3 w-3 shrink-0', color)} />
-                    <span className="text-white/70">{label}</span>
+                  <div key={label} className={cn('flex items-center gap-1 px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full border text-[9px] sm:text-[10px] font-semibold', bg, color)}>
+                    <Icon className={cn('h-2.5 w-2.5 sm:h-3 sm:w-3 shrink-0', color)} />
+                    <span className="text-white/80">{label}</span>
                   </div>
                 ))}
               </div>
             </div>
 
-            {/* CLOCK TILES */}
-            <div className="flex flex-row md:flex-col gap-2 md:w-44">
+            {/* RIGHT: METRIC CLOCK TILES */}
+            <div className="grid grid-cols-3 lg:grid-cols-1 gap-1.5 sm:gap-2 lg:w-48 shrink-0">
               <ClockTile icon={Calendar} label="Date">
-                <span className="md:hidden text-[11px]">{dateShort}</span>
-                <span className="hidden md:block text-[12px] leading-snug">{dateLong}</span>
+                <span className="text-[11px] sm:text-xs block truncate">{dateShort}</span>
               </ClockTile>
 
               <ClockTile icon={Clock} label="Time">
-                <span className="md:hidden flex items-baseline gap-1">
-                  <span className="font-mono text-[12px]">{timeShort.time}</span>
-                  <span className="text-[9px] font-black text-amber-300">{timeShort.period}</span>
-                </span>
-                <span className="hidden md:flex items-baseline gap-1.5">
-                  <span className="font-mono text-[15px] tracking-tight">{timeFull.time}</span>
-                  <span className="text-[10px] font-black text-amber-300">{timeFull.period}</span>
+                <span className="flex items-baseline gap-1">
+                  <span className="font-mono text-[11px] sm:text-sm tracking-tight">{timeShort.time}</span>
+                  <span className="text-[8.5px] sm:text-[10px] font-black text-amber-300">{timeShort.period}</span>
                 </span>
               </ClockTile>
 
-              {/* PERSISTENT Online tile with reset button */}
               <ClockTile icon={Timer} label="Online" accent onReset={handleResetSession}>
-                <span className="md:hidden font-mono text-[12px]">{onlineShort}</span>
-                <span className="hidden md:block font-mono text-[14px] tracking-tight">{onlineFull}</span>
+                <span className="font-mono text-[11px] sm:text-xs block truncate">{onlineShort}</span>
               </ClockTile>
             </div>
           </div>
 
-          {/* QUOTE STRIP */}
-          <div className="mx-5 mb-4 rounded-xl border border-white/8 bg-white/4 backdrop-blur-sm px-4 py-3">
+          {/* QUOTE FOOTER RIBBON */}
+          <div className="border-t border-white/10 bg-white/[0.03] backdrop-blur-md px-3.5 sm:px-6 py-2.5 sm:py-3">
             <AnimatePresence mode="wait">
               <motion.div
                 key={`${period}-${quoteIndex}`}
-                initial={{ opacity: 0, y: 5 }}
+                initial={{ opacity: 0, y: 4 }}
                 animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -5 }}
-                transition={{ duration: 0.3, ease: 'easeOut' }}
-                className="flex items-start gap-3"
+                exit={{ opacity: 0, y: -4 }}
+                transition={{ duration: 0.25 }}
+                className="flex items-start gap-2.5 sm:gap-3"
               >
-                <div className="h-7 w-7 rounded-lg bg-amber-400/12 border border-amber-300/20 flex items-center justify-center shrink-0 mt-0.5">
-                  <Quote className="h-3.5 w-3.5 text-amber-300" />
+                <div className="h-6 w-6 rounded-md bg-amber-400/15 border border-amber-300/20 flex items-center justify-center shrink-0 mt-0.5">
+                  <Quote className="h-3 w-3 text-amber-300" />
                 </div>
                 <div className="flex-1 min-w-0">
-                  <p className="text-[12px] sm:text-[13px] text-blue-50/85 italic leading-relaxed">
+                  <p className="text-[11px] sm:text-[12.5px] text-blue-50/90 italic leading-snug">
                     &ldquo;{quote.text}&rdquo;
                   </p>
-                  <div className="flex items-center justify-between mt-2 flex-wrap gap-2">
-                    <div>
-                      <p className="text-[10px] font-bold text-amber-200/65">— {quote.author}</p>
-                      <p className="text-[9px] text-blue-300/45 font-medium">{quote.role}</p>
+                  <div className="flex items-center justify-between mt-1.5 flex-wrap gap-2">
+                    <div className="flex items-center gap-1.5 truncate">
+                      <p className="text-[9.5px] sm:text-[10px] font-bold text-amber-200/80 truncate">— {quote.author}</p>
+                      <span className="text-white/30 text-[9px]">&bull;</span>
+                      <p className="text-[8.5px] sm:text-[9px] text-blue-300/60 font-medium truncate">{quote.role}</p>
                     </div>
                     <button
                       onClick={() => setQuoteIndex(i => i + 1)}
-                      className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[10px] font-semibold border border-white/10 hover:border-white/25 text-white/40 hover:text-white/70 hover:bg-white/8 transition-all duration-200"
+                      className="flex items-center gap-1 px-2 py-0.5 rounded text-[9px] sm:text-[10px] font-semibold border border-white/10 hover:border-white/25 text-white/50 hover:text-white hover:bg-white/10 transition-colors shrink-0 touch-manipulation"
                     >
                       <RefreshCw className="w-2.5 h-2.5" />
-                      New quote
+                      <span>New quote</span>
                     </button>
                   </div>
                 </div>
@@ -643,6 +642,7 @@ export function AdminBanner({ className, onDismiss, userName, userId, termInfo }
           </div>
         </div>
 
+        {/* Bottom accent glow bar */}
         <div className="h-0.5 bg-gradient-to-r from-amber-500 via-amber-300 to-yellow-200" />
       </div>
 
