@@ -12,15 +12,15 @@ import { Badge } from '@/components/ui/badge'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Textarea } from '@/components/ui/textarea'
 import { toast } from 'sonner'
-import { motion, AnimatePresence } from 'framer-motion'
+import { motion, AnimatePresence, useReducedMotion } from 'framer-motion'
 import { cn } from '@/lib/utils'
 import {
   Loader2, ArrowLeft, Search, X, Filter, RefreshCw,
   ClipboardCheck, FileText, CheckCircle2, Send, Eye,
   Users, Clock, Sparkles, AlertTriangle, Check,
   XCircle, Layers, ArrowRight, Trash2, MessageSquare,
-  ChevronLeft, ChevronRight, Download, Undo2, Wand2,
-  GraduationCap, type LucideIcon,
+  ChevronLeft, ChevronRight, ChevronDown, Download,
+  Undo2, Wand2, GraduationCap, type LucideIcon,
 } from 'lucide-react'
 
 // ─── Types ─────────────────────────────────────────────
@@ -87,16 +87,16 @@ const STATUS_FILTERS: { value: FilterStatus; label: string; icon: LucideIcon }[]
   { value: 'rejected', label: 'Rejected', icon: XCircle },
 ]
 
-const STATUS_CONFIG: Record<ReportCardStatus, { label: string; bg: string; text: string; border: string; icon: LucideIcon }> = {
-  generated: { label: 'Pending Approval', bg: 'bg-amber-50', text: 'text-amber-700', border: 'border-amber-200', icon: Clock },
-  approved: { label: 'Approved', bg: 'bg-blue-50', text: 'text-blue-700', border: 'border-blue-200', icon: ClipboardCheck },
-  published: { label: 'Published', bg: 'bg-emerald-50', text: 'text-emerald-700', border: 'border-emerald-200', icon: CheckCircle2 },
-  rejected: { label: 'Rejected', bg: 'bg-rose-50', text: 'text-rose-700', border: 'border-rose-200', icon: XCircle },
+const STATUS_CONFIG: Record<ReportCardStatus, { label: string; shortLabel: string; bg: string; text: string; border: string; dot: string; icon: LucideIcon }> = {
+  generated: { label: 'Pending Approval', shortLabel: 'Pending', bg: 'bg-amber-50', text: 'text-amber-700', border: 'border-amber-200', dot: 'bg-amber-500', icon: Clock },
+  approved: { label: 'Approved', shortLabel: 'Approved', bg: 'bg-blue-50', text: 'text-blue-700', border: 'border-blue-200', dot: 'bg-blue-500', icon: ClipboardCheck },
+  published: { label: 'Published', shortLabel: 'Published', bg: 'bg-emerald-50', text: 'text-emerald-700', border: 'border-emerald-200', dot: 'bg-emerald-500', icon: CheckCircle2 },
+  rejected: { label: 'Rejected', shortLabel: 'Rejected', bg: 'bg-rose-50', text: 'text-rose-700', border: 'border-rose-200', dot: 'bg-rose-500', icon: XCircle },
 }
 
 const REJECTION_SUGGESTIONS = ['Missing scores', 'Incorrect grades', 'Incomplete comments', 'Wrong student data', 'Needs teacher review', 'Attendance not updated']
 
-// ─── Comment Banks (randomized per class, unique per pupil) ──
+// ─── Comment Banks ─────────────────────────────────────
 const TEACHER_COMMENT_BANK: Record<ClassLevel, string[]> = {
   playgroup: [
     "{name} is settling in wonderfully and shows joy in classroom activities",
@@ -426,7 +426,7 @@ function mapReportCard(row: unknown): ReportCard | null {
   }
 }
 
-// ─── Class helpers (Playgroup inclusive) ───────────────────
+// ─── Class helpers ────────────────────────────────────────
 function parseClassOrder(className: string): { levelOrder: number; number: number } {
   const lower = (className || '').toLowerCase()
   const m = lower.match(/(\d+)/)
@@ -486,10 +486,6 @@ async function enrichClassList(cardClasses: string[]): Promise<string[]> {
     const res = await supabase.from('classes').select('name').limit(500)
     for (const r of ((res.data ?? []) as unknown[])) { const n = pickString(toRecord(r), ['name', 'class_name', 'title']); if (n) set.add(n) }
   } catch { /* table may not exist */ }
-  try {
-    const res2 = await supabase.from('school_classes').select('name').limit(500)
-    if (!res2.error) for (const r of ((res2.data ?? []) as unknown[])) { const n = pickString(toRecord(r), ['name', 'class_name', 'title']); if (n) set.add(n) }
-  } catch { /* ignore */ }
   for (const col of ['class', 'current_class', 'class_name', 'present_class']) {
     try {
       const { data, error } = await supabase.from('profiles').select(col).limit(5000)
@@ -539,7 +535,7 @@ function getAverageColor(avg?: number | null): string {
   return 'bg-rose-50 text-rose-700 border-rose-200'
 }
 
-// ─── Random helpers (secure) ─────────────────────────────
+// ─── Random helpers ──────────────────────────────────────
 function randomInt(max: number): number {
   if (max <= 0) return 0
   try {
@@ -599,7 +595,7 @@ function buildUniqueComment(baseTemplate: string, firstName: string, prefixes: s
   return fallback
 }
 
-// ─── Persistence (bulk-first, adaptive fallback) ──────────
+// ─── Persistence ──────────────────────────────────────────
 async function bulkUpdateWithFallback(ids: string[], full: Record<string, unknown>, minimal: Record<string, unknown>): Promise<void> {
   if (ids.length === 0) return
   const { error } = await supabase.from('report_cards').update(full as unknown as { status: string }).in('id', ids)
@@ -623,7 +619,7 @@ async function persistStatusUpdate(ids: string[], action: 'approve' | 'publish' 
 async function logAudit(action: string, cardIds: string[], actorId?: string | null, meta?: Record<string, unknown>): Promise<void> {
   try {
     await supabase.from('activity_logs').insert({ action: `report_card_${action}`, entity_ids: cardIds, created_by: actorId ?? null, details: meta ?? {}, created_at: new Date().toISOString() })
-  } catch { /* best-effort: table may not exist */ }
+  } catch { /* best-effort */ }
 }
 function downloadCSV(filename: string, rows: string[][]): void {
   const csv = rows.map(r => r.map(c => `"${String(c ?? '').replace(/"/g, '""')}"`).join(',')).join('\n')
@@ -633,28 +629,43 @@ function downloadCSV(filename: string, rows: string[][]): void {
   document.body.appendChild(a); a.click(); document.body.removeChild(a); URL.revokeObjectURL(url)
 }
 
-// ─── Small components ────────────────────────────────────
+// ─── Skeleton ────────────────────────────────────────────
 function LoadingSkeleton() {
   return (
-    <div className="space-y-3 animate-pulse">
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2">
-        {[0,1,2,3,4].map(i => <div key={i} className="h-24 bg-white rounded-xl border border-slate-200" />)}
+    <div className="space-y-3 animate-pulse px-3 sm:px-4 lg:px-6 py-4">
+      <div className="h-16 bg-white rounded-2xl border border-slate-200" />
+      <div className="grid grid-cols-2 gap-2">
+        {[0,1,2,3].map(i => <div key={i} className="h-24 bg-white rounded-xl border border-slate-200" />)}
       </div>
-      <div className="h-32 bg-white rounded-xl border border-slate-200" />
-      {[0,1,2,3,4,5].map(i => <div key={i} className="h-20 bg-white rounded-xl border border-slate-200" />)}
+      <div className="h-20 bg-white rounded-xl border border-slate-200" />
+      {[0,1,2].map(i => (
+        <div key={i} className="bg-white rounded-2xl border border-slate-200 p-4 space-y-3">
+          <div className="flex items-center gap-3">
+            <div className="h-11 w-11 rounded-xl bg-slate-200" />
+            <div className="flex-1 space-y-1.5">
+              <div className="h-3.5 w-32 bg-slate-200 rounded" />
+              <div className="h-2.5 w-24 bg-slate-100 rounded" />
+            </div>
+            <div className="h-6 w-16 bg-slate-200 rounded-full" />
+          </div>
+          <div className="h-2.5 w-40 bg-slate-100 rounded" />
+        </div>
+      ))}
     </div>
   )
 }
+
 function EmptyState({ title, description, actionLabel, onAction }: { title: string; description: string; actionLabel?: string; onAction?: () => void }) {
   return (
-    <div className="bg-white rounded-2xl border border-slate-200/60 shadow-sm py-16 text-center px-4">
+    <div className="bg-white rounded-2xl border border-slate-200/60 shadow-sm py-16 text-center px-4 mx-3 sm:mx-0">
       <div className="w-16 h-16 rounded-2xl bg-slate-100 flex items-center justify-center mx-auto mb-4"><ClipboardCheck className="h-8 w-8 text-slate-400" /></div>
       <h3 className="text-base font-black text-slate-800 mb-1">{title}</h3>
       <p className="text-sm text-slate-500 max-w-sm mx-auto">{description}</p>
-      {actionLabel && onAction && <Button onClick={onAction} className="mt-4 h-9 text-xs font-bold gap-1.5"><FileText className="h-4 w-4" />{actionLabel}</Button>}
+      {actionLabel && onAction && <Button onClick={onAction} className="mt-4 h-10 text-xs font-bold gap-1.5 rounded-xl"><FileText className="h-4 w-4" />{actionLabel}</Button>}
     </div>
   )
 }
+
 const StatCard = memo(function StatCard({ label, value, icon: Icon, tone, subtitle, active, onClick }: {
   label: string; value: string | number; icon: LucideIcon; tone: 'slate' | 'amber' | 'blue' | 'emerald' | 'rose'; subtitle?: string; active?: boolean; onClick?: () => void
 }) {
@@ -667,7 +678,13 @@ const StatCard = memo(function StatCard({ label, value, icon: Icon, tone, subtit
   }
   const t = tones[tone]
   return (
-    <button onClick={onClick} className={cn('relative overflow-hidden bg-white rounded-xl border shadow-sm hover:shadow-md transition-all group text-left w-full', active ? 'border-blue-500 ring-2 ring-blue-500/20' : 'border-slate-200/60 hover:border-slate-300')}>
+    <button
+      onClick={onClick}
+      className={cn(
+        'relative overflow-hidden bg-white rounded-xl border shadow-sm hover:shadow-md transition-all active:scale-[0.98] group text-left w-full min-h-[88px]',
+        active ? 'border-blue-500 ring-2 ring-blue-500/20' : 'border-slate-200/60 hover:border-slate-300'
+      )}
+    >
       <div className={cn('absolute top-0 left-0 right-0 h-0.5', t.accent)} />
       <div className="p-3">
         <div className="flex items-start justify-between gap-2 mb-1.5">
@@ -681,84 +698,210 @@ const StatCard = memo(function StatCard({ label, value, icon: Icon, tone, subtit
   )
 })
 
-const ReportCardRow = memo(function ReportCardRow({ card, index, selected, isProcessing, onToggleSelect, onApprove, onReject, onPublish, onUnpublish, onView, onDelete, onGenerateSingle }: {
+// ─── MOBILE-FIRST REPORT CARD ROW ──────────────────────────
+const ReportCardRow = memo(function ReportCardRow({
+  card, index, selected, isProcessing, onToggleSelect, onApprove, onReject, onPublish, onUnpublish, onView, onDelete, onGenerateSingle,
+}: {
   card: ReportCard; index: number; selected: boolean; isProcessing: boolean
   onToggleSelect: (id: string) => void; onApprove: (c: ReportCard) => void; onReject: (c: ReportCard) => void
   onPublish: (c: ReportCard) => void; onUnpublish: (c: ReportCard) => void; onView: (c: ReportCard) => void
   onDelete: (c: ReportCard) => void; onGenerateSingle: (c: ReportCard) => void
 }) {
+  const [expanded, setExpanded] = useState(false)
+  const prefersReducedMotion = useReducedMotion()
   const status = STATUS_CONFIG[card.status] || STATUS_CONFIG.generated
   const StatusIcon = status.icon
   const ts = card.status === 'published' ? card.published_at : card.status === 'approved' ? card.approved_at : card.status === 'rejected' ? card.rejected_at : card.generated_at
   const tsLabel = card.status === 'published' ? 'Published' : card.status === 'approved' ? 'Approved' : card.status === 'rejected' ? 'Rejected' : 'Generated'
+
+  const primaryAction = card.status === 'generated'
+    ? { label: 'Approve', icon: ClipboardCheck, onClick: () => onApprove(card), className: 'bg-blue-600 hover:bg-blue-700 text-white' }
+    : card.status === 'approved'
+    ? { label: 'Publish', icon: Send, onClick: () => onPublish(card), className: 'bg-emerald-600 hover:bg-emerald-700 text-white' }
+    : card.status === 'published'
+    ? { label: 'Unpublish', icon: Undo2, onClick: () => onUnpublish(card), className: 'bg-amber-50 text-amber-700 border border-amber-200 hover:bg-amber-100' }
+    : { label: 'Delete', icon: Trash2, onClick: () => onDelete(card), className: 'bg-rose-50 text-rose-700 border border-rose-200 hover:bg-rose-100' }
+
+  const PrimaryIcon = primaryAction.icon
+
   return (
-    <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: Math.min(index * 0.02, 0.3) }}
-      className={cn('group bg-white rounded-xl border transition-all overflow-hidden', selected ? 'border-blue-400 ring-2 ring-blue-500/10 shadow-sm' : 'border-slate-200/60 hover:border-slate-300 hover:shadow-sm')}>
-      <div className="p-3 sm:p-4 flex items-center gap-2.5">
-        <button onClick={() => onToggleSelect(card.id)} aria-label={selected ? 'Deselect' : 'Select'}
-          className={cn('shrink-0 h-4.5 w-4.5 h-[18px] w-[18px] rounded border-2 flex items-center justify-center transition-colors', selected ? 'bg-blue-600 border-blue-600' : 'border-slate-300 hover:border-slate-400')}>
-          {selected && <Check className="h-2.5 w-2.5 text-white" strokeWidth={3} />}
-        </button>
-        {card.photo_url ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={card.photo_url} alt={card.student_name} className="shrink-0 h-10 w-10 sm:h-11 sm:w-11 rounded-xl object-cover shadow-sm border border-slate-200" />
-        ) : (
-          <div className={cn('shrink-0 h-10 w-10 sm:h-11 sm:w-11 rounded-xl flex items-center justify-center text-white font-black text-xs sm:text-sm shadow-sm bg-gradient-to-br', getAvatarGradient(card.student_name))}>{getInitials(card.student_name)}</div>
-        )}
-        <div className="flex-1 min-w-0">
-          <button onClick={() => onView(card)} className="text-sm font-bold text-slate-900 truncate hover:text-blue-600 transition-colors block text-left w-full">{card.student_name}</button>
-          <div className="flex items-center gap-1.5 flex-wrap mt-0.5">
-            <span className="text-[10px] font-mono text-slate-400 font-semibold">{card.student_admission_number}</span>
-            <span className="text-slate-300">·</span>
-            <span className="text-[10px] font-semibold text-slate-500">{card.className}</span>
-            <span className="text-slate-300">·</span>
-            <span className="text-[10px] text-slate-500">{card.term} Term · {card.academic_year}</span>
-            {card.average_score != null && <span className={cn('text-[9px] font-black px-1.5 py-0.5 rounded-md border tabular-nums', getAverageColor(card.average_score))}>{Number(card.average_score).toFixed(1)}%</span>}
+    <motion.div
+      initial={prefersReducedMotion ? false : { opacity: 0, y: 8 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ delay: prefersReducedMotion ? 0 : Math.min(index * 0.02, 0.3) }}
+      className={cn(
+        'group bg-white rounded-2xl border transition-all overflow-hidden',
+        selected ? 'border-blue-400 ring-2 ring-blue-500/10 shadow-sm' : 'border-slate-200/60 hover:border-slate-300 hover:shadow-sm'
+      )}
+    >
+      <div className="p-3 sm:p-4">
+        <div className="flex items-center gap-2.5 sm:gap-3">
+          <button
+            onClick={() => onToggleSelect(card.id)}
+            aria-label={selected ? 'Deselect' : 'Select'}
+            className={cn(
+              'shrink-0 h-5 w-5 rounded-md border-2 flex items-center justify-center transition-colors',
+              selected ? 'bg-blue-600 border-blue-600' : 'border-slate-300 hover:border-slate-400'
+            )}
+          >
+            {selected && <Check className="h-3 w-3 text-white" strokeWidth={3} />}
+          </button>
+
+          {card.photo_url ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={card.photo_url} alt={card.student_name} className="shrink-0 h-11 w-11 sm:h-12 sm:w-12 rounded-xl object-cover shadow-sm border border-slate-200" />
+          ) : (
+            <div className={cn('shrink-0 h-11 w-11 sm:h-12 sm:w-12 rounded-xl flex items-center justify-center text-white font-black text-xs sm:text-sm shadow-sm bg-gradient-to-br', getAvatarGradient(card.student_name))}>
+              {getInitials(card.student_name)}
+            </div>
+          )}
+
+          <div className="flex-1 min-w-0">
+            <div className="flex items-center gap-2">
+              <button
+                onClick={() => onView(card)}
+                className="text-sm sm:text-base font-black text-slate-900 truncate hover:text-blue-600 transition-colors text-left"
+              >
+                {card.student_name}
+              </button>
+              <span className={cn('sm:hidden shrink-0 h-2 w-2 rounded-full', status.dot)} aria-label={status.label} />
+            </div>
+            <div className="flex items-center gap-1.5 flex-wrap mt-0.5 text-[10px] sm:text-[11px]">
+              <span className="font-mono text-slate-400 font-semibold">{card.student_admission_number}</span>
+              <span className="text-slate-300">·</span>
+              <span className="font-semibold text-slate-500">{card.className}</span>
+              <span className="text-slate-300">·</span>
+              <span className="text-slate-500">{card.term} · {card.academic_year}</span>
+              {card.average_score != null && (
+                <span className={cn('font-black px-1.5 py-0.5 rounded-md border tabular-nums', getAverageColor(card.average_score))}>
+                  {Number(card.average_score).toFixed(1)}%
+                </span>
+              )}
+            </div>
+            <div className="flex items-center gap-1.5 mt-1">
+              <span title={card.teacher_comments ? 'Teacher comment added' : 'No teacher comment'} className={cn('text-[9px] font-black px-1.5 py-px rounded border', card.teacher_comments?.trim() ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-slate-50 text-slate-400 border-slate-200')}>T</span>
+              <span title={card.principal_comments ? 'Principal comment added' : 'No principal comment'} className={cn('text-[9px] font-black px-1.5 py-px rounded border', card.principal_comments?.trim() ? 'bg-blue-50 text-blue-700 border-blue-200' : 'bg-slate-50 text-slate-400 border-slate-200')}>P</span>
+              {card.position && <span className="text-[9px] font-bold text-slate-500">Pos: {card.position}</span>}
+            </div>
           </div>
-          <div className="flex items-center gap-1.5 mt-1">
-            <span title={card.teacher_comments ? 'Teacher comment added' : 'No teacher comment'} className={cn('text-[9px] font-black px-1.5 py-px rounded border', card.teacher_comments?.trim() ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-slate-50 text-slate-400 border-slate-200')}>T</span>
-            <span title={card.principal_comments ? 'Principal comment added' : 'No principal comment'} className={cn('text-[9px] font-black px-1.5 py-px rounded border', card.principal_comments?.trim() ? 'bg-blue-50 text-blue-700 border-blue-200' : 'bg-slate-50 text-slate-400 border-slate-200')}>P</span>
-            {card.position && <span className="text-[9px] font-bold text-slate-500">Pos: {card.position}</span>}
+
+          <div className={cn('hidden sm:flex items-center gap-1 px-2 py-1 rounded-full border shrink-0', status.bg, status.border)}>
+            <StatusIcon className={cn('h-2.5 w-2.5', status.text)} />
+            <span className={cn('text-[10px] font-bold', status.text)}>{status.label}</span>
           </div>
+
+          <button
+            onClick={() => setExpanded(v => !v)}
+            aria-label={expanded ? 'Collapse actions' : 'Expand actions'}
+            aria-expanded={expanded}
+            className="sm:hidden shrink-0 h-9 w-9 rounded-lg hover:bg-slate-100 flex items-center justify-center text-slate-400"
+          >
+            <ChevronDown className={cn('h-4 w-4 transition-transform', expanded && 'rotate-180')} />
+          </button>
         </div>
-        <div className="hidden md:flex flex-col items-end shrink-0 min-w-[90px]">
-          <span className="text-[9px] font-bold text-slate-400 uppercase tracking-widest">{tsLabel}</span>
-          <span className="text-[11px] font-semibold text-slate-600">{formatRelativeTime(ts)}</span>
+
+        <div className="sm:hidden mt-2.5 flex items-center gap-2">
+          <Button
+            size="sm"
+            onClick={primaryAction.onClick}
+            disabled={isProcessing}
+            className={cn('flex-1 h-10 gap-1.5 rounded-xl font-bold text-xs shadow-sm disabled:opacity-40', primaryAction.className)}
+          >
+            {isProcessing ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <><PrimaryIcon className="h-3.5 w-3.5" /><span>{primaryAction.label}</span></>}
+          </Button>
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => onView(card)}
+            className="h-10 w-10 p-0 rounded-xl text-slate-600 hover:text-blue-700 hover:bg-blue-50 border-slate-200"
+            aria-label="View report card"
+          >
+            <Eye className="h-4 w-4" />
+          </Button>
         </div>
-        <div className={cn('hidden sm:flex items-center gap-1 px-2 py-1 rounded-full border shrink-0', status.bg, status.border)}>
-          <StatusIcon className={cn('h-2.5 w-2.5', status.text)} /><span className={cn('text-[10px] font-bold', status.text)}>{status.label}</span>
+
+        <AnimatePresence>
+          {expanded && (
+            <motion.div
+              initial={prefersReducedMotion ? false : { height: 0, opacity: 0 }}
+              animate={{ height: 'auto', opacity: 1 }}
+              exit={{ height: 0, opacity: 0 }}
+              transition={{ duration: 0.2 }}
+              className="sm:hidden overflow-hidden"
+            >
+              <div className="pt-2.5 mt-2.5 border-t border-slate-100 flex items-center gap-2">
+                {card.status === 'generated' && (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => onReject(card)}
+                    disabled={isProcessing}
+                    className="flex-1 h-9 gap-1.5 rounded-xl text-rose-600 border-rose-200 hover:bg-rose-50 font-bold text-xs"
+                  >
+                    <XCircle className="h-3.5 w-3.5" /> Reject
+                  </Button>
+                )}
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => onGenerateSingle(card)}
+                  disabled={isProcessing}
+                  className="flex-1 h-9 gap-1.5 rounded-xl text-violet-600 border-violet-200 hover:bg-violet-50 font-bold text-xs"
+                >
+                  <Wand2 className="h-3.5 w-3.5" /> Comments
+                </Button>
+                {card.status === 'rejected' && (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => onDelete(card)}
+                    disabled={isProcessing}
+                    className="flex-1 h-9 gap-1.5 rounded-xl text-rose-600 border-rose-200 hover:bg-rose-50 font-bold text-xs"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" /> Delete
+                  </Button>
+                )}
+              </div>
+              <div className="pt-2.5 mt-2.5 border-t border-slate-100 flex items-center justify-between text-[10px] text-slate-400">
+                <span className="font-semibold">{tsLabel}</span>
+                <span className="font-semibold">{formatRelativeTime(ts)}</span>
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </div>
+
+      <div className="hidden sm:flex items-center justify-between gap-2 px-4 pb-3">
+        <div className="flex items-center gap-1.5 text-[10px] text-slate-400">
+          <span className="font-bold uppercase tracking-widest">{tsLabel}</span>
+          <span>·</span>
+          <span className="font-semibold">{formatRelativeTime(ts)}</span>
         </div>
-        <div className="flex items-center gap-1 shrink-0">
+        <div className="flex items-center gap-1">
           <Button variant="ghost" size="sm" onClick={() => onView(card)} className="h-8 w-8 p-0 text-slate-600 hover:text-blue-700 hover:bg-blue-50 rounded-lg" title="View report card"><Eye className="h-3.5 w-3.5" /></Button>
           <Button variant="ghost" size="sm" onClick={() => onGenerateSingle(card)} disabled={isProcessing} className="h-8 w-8 p-0 text-violet-600 hover:text-violet-700 hover:bg-violet-50 rounded-lg" title="Generate unique comments"><Wand2 className="h-3.5 w-3.5" /></Button>
           {card.status === 'generated' && (
             <>
-              <Button size="sm" onClick={() => onApprove(card)} disabled={isProcessing} className="h-8 sm:px-3 p-0 sm:gap-1 bg-blue-600 hover:bg-blue-700 shadow-sm disabled:opacity-40 w-8 sm:w-auto" title="Approve">
-                {isProcessing ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <><ClipboardCheck className="h-3.5 w-3.5" /><span className="hidden sm:inline text-xs font-bold">Approve</span></>}
+              <Button size="sm" onClick={() => onApprove(card)} disabled={isProcessing} className="h-8 px-3 gap-1 bg-blue-600 hover:bg-blue-700 shadow-sm disabled:opacity-40" title="Approve">
+                {isProcessing ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <><ClipboardCheck className="h-3.5 w-3.5" /><span className="text-xs font-bold">Approve</span></>}
               </Button>
               <Button size="sm" variant="outline" onClick={() => onReject(card)} disabled={isProcessing} className="h-8 w-8 p-0 text-rose-600 border-rose-200 hover:bg-rose-50" title="Reject"><XCircle className="h-3.5 w-3.5" /></Button>
             </>
           )}
           {card.status === 'approved' && (
-            <Button size="sm" onClick={() => onPublish(card)} disabled={isProcessing} className="h-8 sm:px-3 p-0 sm:gap-1 bg-emerald-600 hover:bg-emerald-700 shadow-sm disabled:opacity-40 w-8 sm:w-auto" title="Publish to pupil">
-              {isProcessing ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <><Send className="h-3.5 w-3.5" /><span className="hidden sm:inline text-xs font-bold">Publish</span></>}
+            <Button size="sm" onClick={() => onPublish(card)} disabled={isProcessing} className="h-8 px-3 gap-1 bg-emerald-600 hover:bg-emerald-700 shadow-sm disabled:opacity-40" title="Publish to pupil">
+              {isProcessing ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <><Send className="h-3.5 w-3.5" /><span className="text-xs font-bold">Publish</span></>}
             </Button>
           )}
           {card.status === 'published' && (
-            <Button size="sm" variant="outline" onClick={() => onUnpublish(card)} disabled={isProcessing} className="h-8 sm:px-3 p-0 sm:gap-1 text-amber-700 border-amber-200 hover:bg-amber-50 w-8 sm:w-auto" title="Unpublish (hide from pupil)">
-              {isProcessing ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <><Undo2 className="h-3.5 w-3.5" /><span className="hidden sm:inline text-xs font-bold">Unpublish</span></>}
+            <Button size="sm" variant="outline" onClick={() => onUnpublish(card)} disabled={isProcessing} className="h-8 px-3 gap-1 text-amber-700 border-amber-200 hover:bg-amber-50" title="Unpublish (hide from pupil)">
+              {isProcessing ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <><Undo2 className="h-3.5 w-3.5" /><span className="text-xs font-bold">Unpublish</span></>}
             </Button>
           )}
           {card.status === 'rejected' && (
             <Button size="sm" variant="ghost" onClick={() => onDelete(card)} disabled={isProcessing} className="h-8 w-8 p-0 text-rose-600 hover:bg-rose-50" title="Delete"><Trash2 className="h-3.5 w-3.5" /></Button>
           )}
         </div>
-      </div>
-      <div className="sm:hidden px-3 pb-3 flex items-center justify-between gap-2">
-        <div className={cn('flex items-center gap-1 px-2 py-1 rounded-full border', status.bg, status.border)}>
-          <StatusIcon className={cn('h-2.5 w-2.5', status.text)} /><span className={cn('text-[10px] font-bold', status.text)}>{status.label}</span>
-        </div>
-        <span className="text-[10px] font-semibold text-slate-400">{formatRelativeTime(ts)}</span>
       </div>
     </motion.div>
   )
@@ -786,6 +929,7 @@ export default function AdminReportCardsPage() {
   const [sortBy, setSortBy] = useState<SortOption>('recent')
   const [currentPage, setCurrentPage] = useState(1)
   const [pageSize, setPageSize] = useState(25)
+  const [filtersOpen, setFiltersOpen] = useState(false)
 
   const [viewingCard, setViewingCard] = useState<ReportCard | null>(null)
   const [rejectingCard, setRejectingCard] = useState<ReportCard | null>(null)
@@ -833,7 +977,7 @@ export default function AdminReportCardsPage() {
     return () => { mounted = false }
   }, [])
 
-  // ─── Fetch report cards (Playgroup inclusive, join + fallback) ───
+  // ─── Fetch report cards ───
   const fetchReportCards = useCallback(async () => {
     setRefreshing(true); setError(null)
     try {
@@ -1058,7 +1202,7 @@ export default function AdminReportCardsPage() {
     } catch { toast.error('Failed to delete') } finally { setDeletingSubmitting(false) }
   }
 
-  // ─── Bulk (approve / publish / unpublish) ───
+  // ─── Bulk ───
   const requestBulk = useCallback((action: 'approve' | 'publish' | 'unpublish') => {
     if (selectedCards.length === 0) return
     setBulkDialog({ action, ids: selectedCards.map(c => c.id), contextLabel: `${selectedCards.length} selected report card${selectedCards.length > 1 ? 's' : ''}` })
@@ -1092,7 +1236,7 @@ export default function AdminReportCardsPage() {
     } catch { toast.error(`Failed to ${bulkDialog.action}`) } finally { setBulkExecuting(false); setBulkProgress(null) }
   }
 
-  // ─── Randomized unique comments per class ───
+  // ─── Comments ───
   const openCommentDialog = useCallback((preset?: string) => {
     const scope = preset ?? (filterClass !== 'all' ? filterClass : '__filtered')
     setCommentClassScope(scope)
@@ -1229,36 +1373,88 @@ export default function AdminReportCardsPage() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-slate-50">
-        <div className="max-w-[1600px] mx-auto px-3 sm:px-4 lg:px-6 py-4 sm:py-5"><LoadingSkeleton /></div>
+      <div className="min-h-screen bg-slate-50 pb-24">
+        <LoadingSkeleton />
       </div>
     )
   }
 
   return (
-    <div className="min-h-screen bg-slate-50">
-      <div className="max-w-[1600px] mx-auto px-3 sm:px-4 lg:px-6 py-4 sm:py-5 space-y-4">
+    <div className="min-h-screen bg-slate-50 pb-[calc(6rem+env(safe-area-inset-bottom))] sm:pb-8">
+      <div className="max-w-[1600px] mx-auto px-3 sm:px-4 lg:px-6 py-3 sm:py-5 space-y-3 sm:space-y-4">
+
         {/* Header */}
-        <div className="flex flex-col xl:flex-row xl:items-start justify-between gap-3">
-          <div className="min-w-0">
-            <button onClick={() => router.back()} className="flex items-center gap-1 text-[11px] font-semibold text-slate-500 hover:text-slate-700 mb-1.5 transition-colors"><ArrowLeft className="h-3 w-3" />Back</button>
-            <h1 className="text-xl sm:text-2xl font-black text-slate-900 flex items-center gap-2 tracking-tight">
-              <span className="h-9 w-9 rounded-xl bg-gradient-to-br from-blue-500 to-indigo-600 flex items-center justify-center shadow-sm"><ClipboardCheck className="h-4 w-4 text-white" /></span>
-              Report Card Approval
-            </h1>
-            <p className="text-xs sm:text-sm text-slate-500 mt-1">Review, approve, publish & unpublish student report cards{lastRefreshed ? ` · Updated ${formatRelativeTime(lastRefreshed.toISOString())}` : ''}</p>
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 min-w-0">
+            <button
+              onClick={() => router.back()}
+              className="shrink-0 h-10 w-10 sm:h-9 sm:w-9 rounded-xl bg-white border border-slate-200 flex items-center justify-center text-slate-600 hover:bg-slate-50 active:scale-95 transition-all"
+              aria-label="Go back"
+            >
+              <ArrowLeft className="h-4 w-4" />
+            </button>
+            <div className="min-w-0">
+              <h1 className="text-base sm:text-2xl font-black text-slate-900 flex items-center gap-2 tracking-tight truncate">
+                <span className="hidden sm:flex h-9 w-9 rounded-xl bg-gradient-to-br from-blue-500 to-indigo-600 items-center justify-center shadow-sm shrink-0"><ClipboardCheck className="h-4 w-4 text-white" /></span>
+                <span className="truncate">Report Card Approval</span>
+              </h1>
+              <p className="text-[10px] sm:text-sm text-slate-500 mt-0.5 truncate">
+                {lastRefreshed ? `Updated ${formatRelativeTime(lastRefreshed.toISOString())}` : 'Review, approve & publish'}
+              </p>
+            </div>
           </div>
-          <div className="flex flex-wrap items-center gap-1.5 shrink-0">
-            <Button size="sm" onClick={() => openCommentDialog()} className="h-8 text-xs gap-1.5 rounded-lg font-bold bg-violet-600 hover:bg-violet-700 shadow-sm"><Wand2 className="h-3.5 w-3.5" />Generate Comments</Button>
-            <Button size="sm" onClick={() => setPublishByClassOpen(true)} className="h-8 text-xs gap-1.5 rounded-lg font-bold bg-slate-900 hover:bg-slate-800"><GraduationCap className="h-3.5 w-3.5" />Publish by Class</Button>
-            <Button size="sm" variant="outline" onClick={() => router.push('/admin/broadsheet')} className="h-8 text-xs gap-1.5 rounded-lg font-semibold"><FileText className="h-3.5 w-3.5" />Broad Sheet</Button>
-            <Button size="sm" variant="outline" onClick={handleExportCSV} className="h-8 text-xs gap-1.5 rounded-lg font-semibold"><Download className="h-3.5 w-3.5" />Export</Button>
-            <Button size="sm" variant="ghost" onClick={() => void fetchReportCards()} disabled={refreshing} className="h-8 text-xs gap-1.5 rounded-lg font-semibold"><RefreshCw className={cn('h-3.5 w-3.5', refreshing && 'animate-spin')} />Refresh</Button>
+          <div className="flex items-center gap-1.5 shrink-0">
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => void fetchReportCards()}
+              disabled={refreshing}
+              className="h-10 w-10 sm:h-8 sm:w-auto sm:px-3 p-0 rounded-xl border-slate-200 font-semibold"
+              aria-label="Refresh"
+            >
+              <RefreshCw className={cn('h-4 w-4 sm:h-3.5 sm:w-3.5', refreshing && 'animate-spin')} />
+            </Button>
+            <Button
+              size="sm"
+              onClick={() => setFiltersOpen(v => !v)}
+              className={cn(
+                'h-10 sm:h-8 px-3 sm:px-3 gap-1.5 rounded-xl font-bold text-xs relative sm:hidden',
+                filtersOpen ? 'bg-blue-600 hover:bg-blue-700' : 'bg-white text-slate-700 border border-slate-200 hover:bg-slate-50'
+              )}
+            >
+              <Filter className="h-3.5 w-3.5" />
+              <span>Filters</span>
+              {hasActiveFilters && <span className="absolute -top-0.5 -right-0.5 h-2 w-2 rounded-full bg-rose-500 ring-2 ring-white" />}
+            </Button>
           </div>
         </div>
 
-        {/* Workflow */}
-        <div className="bg-gradient-to-r from-blue-50 via-indigo-50 to-violet-50 border border-blue-200/60 rounded-xl p-3 sm:p-4">
+        {/* Desktop action row */}
+        <div className="hidden sm:flex flex-wrap items-center gap-1.5">
+          <Button size="sm" onClick={() => openCommentDialog()} className="h-8 text-xs gap-1.5 rounded-lg font-bold bg-violet-600 hover:bg-violet-700 shadow-sm"><Wand2 className="h-3.5 w-3.5" />Generate Comments</Button>
+          <Button size="sm" onClick={() => setPublishByClassOpen(true)} className="h-8 text-xs gap-1.5 rounded-lg font-bold bg-slate-900 hover:bg-slate-800"><GraduationCap className="h-3.5 w-3.5" />Publish by Class</Button>
+          <Button size="sm" variant="outline" onClick={() => router.push('/admin/broadsheet')} className="h-8 text-xs gap-1.5 rounded-lg font-semibold"><FileText className="h-3.5 w-3.5" />Broad Sheet</Button>
+          <Button size="sm" variant="outline" onClick={handleExportCSV} className="h-8 text-xs gap-1.5 rounded-lg font-semibold"><Download className="h-3.5 w-3.5" />Export</Button>
+        </div>
+
+        {error && (
+          <div className="bg-rose-50 border border-rose-200 rounded-xl p-3 flex items-center gap-2 text-xs text-rose-700 font-semibold">
+            <AlertTriangle className="h-4 w-4 shrink-0" />{error}
+            <Button size="sm" variant="outline" onClick={() => void fetchReportCards()} className="ml-auto h-7 text-[11px]">Retry</Button>
+          </div>
+        )}
+
+        {/* Stats */}
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2">
+          <StatCard label="Total" value={stats.total} icon={Users} tone="slate" active={filterStatus === 'all'} onClick={() => setFilterStatus('all')} />
+          <StatCard label="Pending" value={stats.pending} icon={Clock} tone="amber" subtitle="awaiting review" active={filterStatus === 'generated'} onClick={() => setFilterStatus('generated')} />
+          <StatCard label="Approved" value={stats.approved} icon={ClipboardCheck} tone="blue" subtitle="ready to publish" active={filterStatus === 'approved'} onClick={() => setFilterStatus('approved')} />
+          <StatCard label="Published" value={stats.published} icon={CheckCircle2} tone="emerald" subtitle="visible to pupils" active={filterStatus === 'published'} onClick={() => setFilterStatus('published')} />
+          <StatCard label="Rejected" value={stats.rejected} icon={XCircle} tone="rose" subtitle="sent back" active={filterStatus === 'rejected'} onClick={() => setFilterStatus('rejected')} />
+        </div>
+
+        {/* Workflow hint — desktop only */}
+        <div className="hidden md:block bg-gradient-to-r from-blue-50 via-indigo-50 to-violet-50 border border-blue-200/60 rounded-xl p-3 sm:p-4">
           <div className="flex items-center gap-2 mb-2"><Sparkles className="h-3.5 w-3.5 text-blue-600" /><p className="text-[11px] font-black text-blue-900 uppercase tracking-widest">Approval Workflow</p></div>
           <div className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-600 flex-wrap">
             <span className="flex items-center gap-1"><span className="h-5 w-5 rounded-full bg-amber-100 text-amber-700 font-black flex items-center justify-center text-[10px]">1</span>Pending Review</span>
@@ -1271,35 +1467,93 @@ export default function AdminReportCardsPage() {
           </div>
         </div>
 
-        {error && (
-          <div className="bg-rose-50 border border-rose-200 rounded-xl p-3 flex items-center gap-2 text-xs text-rose-700 font-semibold">
-            <AlertTriangle className="h-4 w-4 shrink-0" />{error}
-            <Button size="sm" variant="outline" onClick={() => void fetchReportCards()} className="ml-auto h-7 text-[11px]">Retry</Button>
-          </div>
-        )}
-
-        {/* Stats */}
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2">
-          <StatCard label="Total Cards" value={stats.total} icon={Users} tone="slate" active={filterStatus === 'all'} onClick={() => setFilterStatus('all')} />
-          <StatCard label="Pending" value={stats.pending} icon={Clock} tone="amber" subtitle="awaiting review" active={filterStatus === 'generated'} onClick={() => setFilterStatus('generated')} />
-          <StatCard label="Approved" value={stats.approved} icon={ClipboardCheck} tone="blue" subtitle="ready to publish" active={filterStatus === 'approved'} onClick={() => setFilterStatus('approved')} />
-          <StatCard label="Published" value={stats.published} icon={CheckCircle2} tone="emerald" subtitle="visible to pupils" active={filterStatus === 'published'} onClick={() => setFilterStatus('published')} />
-          <StatCard label="Rejected" value={stats.rejected} icon={XCircle} tone="rose" subtitle="sent back" active={filterStatus === 'rejected'} onClick={() => setFilterStatus('rejected')} />
+        {/* Search — always visible */}
+        <div className="relative">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+          <Input
+            placeholder="Search students, admission no, class..."
+            value={searchQuery}
+            onChange={e => setSearchQuery(e.target.value)}
+            className="pl-9 pr-9 h-11 sm:h-9 text-sm bg-white border-slate-200 rounded-xl font-medium shadow-sm"
+          />
+          {searchQuery && (
+            <button
+              onClick={() => setSearchQuery('')}
+              className="absolute right-2 top-1/2 -translate-y-1/2 h-7 w-7 rounded-lg hover:bg-slate-100 flex items-center justify-center"
+              aria-label="Clear search"
+            >
+              <X className="h-3.5 w-3.5 text-slate-400" />
+            </button>
+          )}
         </div>
 
-        {/* Filters */}
-        <div className="bg-white rounded-xl border border-slate-200/60 shadow-sm p-3 sm:p-4 space-y-3">
+        {/* Mobile collapsible filters */}
+        <AnimatePresence>
+          {filtersOpen && (
+            <motion.div
+              initial={{ height: 0, opacity: 0 }}
+              animate={{ height: 'auto', opacity: 1 }}
+              exit={{ height: 0, opacity: 0 }}
+              className="sm:hidden overflow-hidden"
+            >
+              <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-3 space-y-2.5">
+                <div className="grid grid-cols-1 gap-2">
+                  <Select value={filterStatus} onValueChange={(v: string) => setFilterStatus(v as FilterStatus)}>
+                    <SelectTrigger className="h-10 text-xs bg-slate-50/50 border-slate-200 rounded-lg font-semibold"><SelectValue placeholder="Status" /></SelectTrigger>
+                    <SelectContent>{STATUS_FILTERS.map(s => <SelectItem key={s.value} value={s.value} className="text-xs"><span className="flex items-center gap-2"><s.icon className="h-3 w-3 text-slate-400" />{s.label}</span></SelectItem>)}</SelectContent>
+                  </Select>
+                  <Select value={filterClass} onValueChange={setFilterClass}>
+                    <SelectTrigger className="h-10 text-xs bg-slate-50/50 border-slate-200 rounded-lg font-semibold"><SelectValue placeholder="Class" /></SelectTrigger>
+                    <SelectContent className="max-h-[320px]">
+                      <SelectItem value="all">All Classes ({availableClasses.length})</SelectItem>
+                      {availableClasses.map(cls => <SelectItem key={cls} value={cls} className="text-xs">{cls} · {getClassLevelLabel(detectClassLevel(cls))}</SelectItem>)}
+                    </SelectContent>
+                  </Select>
+                  <div className="grid grid-cols-2 gap-2">
+                    <Select value={filterTerm} onValueChange={setFilterTerm}>
+                      <SelectTrigger className="h-10 text-xs bg-slate-50/50 border-slate-200 rounded-lg font-semibold"><SelectValue placeholder="Term" /></SelectTrigger>
+                      <SelectContent><SelectItem value="all">All Terms</SelectItem>{availableTerms.map(t => <SelectItem key={t} value={t} className="text-xs">{TERM_OPTIONS.find(o => o.value === t)?.label ?? t}</SelectItem>)}</SelectContent>
+                    </Select>
+                    <Select value={filterYear} onValueChange={setFilterYear}>
+                      <SelectTrigger className="h-10 text-xs bg-slate-50/50 border-slate-200 rounded-lg font-semibold"><SelectValue placeholder="Session" /></SelectTrigger>
+                      <SelectContent><SelectItem value="all">All Sessions</SelectItem>{availableYears.map(y => <SelectItem key={y} value={y} className="text-xs">{y}</SelectItem>)}</SelectContent>
+                    </Select>
+                  </div>
+                  <Select value={sortBy} onValueChange={(v: string) => setSortBy(v as SortOption)}>
+                    <SelectTrigger className="h-10 text-xs bg-slate-50/50 border-slate-200 rounded-lg font-semibold"><SelectValue placeholder="Sort" /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="recent" className="text-xs">Most recent</SelectItem>
+                      <SelectItem value="name_asc" className="text-xs">Name A–Z</SelectItem>
+                      <SelectItem value="name_desc" className="text-xs">Name Z–A</SelectItem>
+                      <SelectItem value="class_asc" className="text-xs">Class order</SelectItem>
+                      <SelectItem value="average_desc" className="text-xs">Highest average</SelectItem>
+                      <SelectItem value="status" className="text-xs">Status</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                {hasActiveFilters && (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => { setSearchQuery(''); setFilterStatus('all'); setFilterClass('all'); setFilterTerm('all'); setFilterYear('all') }}
+                    className="w-full h-10 text-xs font-bold rounded-lg text-rose-600 border-rose-200 hover:bg-rose-50"
+                  >
+                    <X className="h-3.5 w-3.5 mr-1.5" />Clear all filters
+                  </Button>
+                )}
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        {/* Desktop filter bar */}
+        <div className="hidden sm:block bg-white rounded-xl border border-slate-200/60 shadow-sm p-3 sm:p-4 space-y-3">
           <div className="flex items-center gap-2">
             <Filter className="h-3.5 w-3.5 text-slate-400" />
             <p className="text-[11px] font-black text-slate-500 uppercase tracking-widest">Filters & Search</p>
             <span className="ml-auto text-[11px] font-bold text-slate-400 tabular-nums">{filteredCards.length} of {reportCards.length}</span>
           </div>
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
-            <div className="col-span-2 lg:col-span-1 relative">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400" />
-              <Input placeholder="Search students..." value={searchQuery} onChange={e => setSearchQuery(e.target.value)} className="pl-8 h-9 text-sm bg-slate-50/50 border-slate-200 rounded-lg font-medium" />
-              {searchQuery && <button onClick={() => setSearchQuery('')} className="absolute right-2 top-1/2 -translate-y-1/2 h-6 w-6 rounded-md hover:bg-slate-100 flex items-center justify-center"><X className="h-3 w-3 text-slate-400" /></button>}
-            </div>
+          <div className="grid grid-cols-3 lg:grid-cols-5 gap-2">
             <Select value={filterStatus} onValueChange={(v: string) => setFilterStatus(v as FilterStatus)}>
               <SelectTrigger className="h-9 text-xs bg-slate-50/50 border-slate-200 rounded-lg font-semibold"><SelectValue placeholder="Status" /></SelectTrigger>
               <SelectContent>{STATUS_FILTERS.map(s => <SelectItem key={s.value} value={s.value} className="text-xs"><span className="flex items-center gap-2"><s.icon className="h-3 w-3 text-slate-400" />{s.label}</span></SelectItem>)}</SelectContent>
@@ -1331,39 +1585,6 @@ export default function AdminReportCardsPage() {
               </SelectContent>
             </Select>
           </div>
-
-          {activeClassSummary && (
-            <div className="flex flex-col sm:flex-row sm:items-center gap-2 p-3 rounded-xl bg-gradient-to-r from-indigo-50 to-blue-50 border border-indigo-200/60">
-              <div className="flex items-center gap-2 min-w-0">
-                <GraduationCap className="h-4 w-4 text-indigo-600 shrink-0" />
-                <p className="text-xs font-black text-slate-800 truncate">{activeClassSummary.className}</p>
-                <Badge variant="outline" className={cn('text-[9px] font-bold', getLevelBadgeClass(activeClassSummary.level))}>{getClassLevelLabel(activeClassSummary.level)}</Badge>
-                <span className="text-[11px] text-slate-500 font-semibold tabular-nums">{activeClassSummary.approved} approved · {activeClassSummary.published} published · {activeClassSummary.pending} pending</span>
-              </div>
-              <div className="flex flex-wrap items-center gap-1.5 sm:ml-auto">
-                {activeClassSummary.pending > 0 && <Button size="sm" onClick={() => requestClassAction(activeClassSummary, 'approve')} className="h-7 text-[11px] font-bold bg-blue-600 hover:bg-blue-700">Approve all ({activeClassSummary.pending})</Button>}
-                {activeClassSummary.approved > 0 && <Button size="sm" onClick={() => requestClassAction(activeClassSummary, 'publish')} className="h-7 text-[11px] font-bold bg-emerald-600 hover:bg-emerald-700">Publish all ({activeClassSummary.approved})</Button>}
-                {activeClassSummary.published > 0 && <Button size="sm" variant="outline" onClick={() => requestClassAction(activeClassSummary, 'unpublish')} className="h-7 text-[11px] font-bold text-amber-700 border-amber-200 hover:bg-amber-50">Unpublish all ({activeClassSummary.published})</Button>}
-                <Button size="sm" variant="outline" onClick={() => openCommentDialog(activeClassSummary.className)} className="h-7 text-[11px] font-bold"><Wand2 className="h-3 w-3 mr-1" />Comments</Button>
-              </div>
-            </div>
-          )}
-
-          <AnimatePresence>
-            {selectedCards.length > 0 && (
-              <motion.div initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} className="flex flex-wrap items-center gap-2 pt-3 border-t border-slate-100">
-                <div className="flex items-center gap-2 mr-auto">
-                  <span className="text-xs font-black text-slate-700 tabular-nums">{selectedCards.length} selected</span>
-                  <button onClick={clearSelection} className="text-[11px] font-bold text-slate-400 hover:text-slate-600">Clear</button>
-                </div>
-                {canBulkApprove && <Button size="sm" onClick={() => requestBulk('approve')} className="h-8 gap-1.5 bg-blue-600 hover:bg-blue-700 rounded-lg font-bold text-xs"><ClipboardCheck className="h-3.5 w-3.5" />Approve {selectedCards.length}</Button>}
-                {canBulkPublish && <Button size="sm" onClick={() => requestBulk('publish')} className="h-8 gap-1.5 bg-emerald-600 hover:bg-emerald-700 rounded-lg font-bold text-xs"><Send className="h-3.5 w-3.5" />Publish {selectedCards.length}</Button>}
-                {canBulkUnpublish && <Button size="sm" variant="outline" onClick={() => requestBulk('unpublish')} className="h-8 gap-1.5 rounded-lg font-bold text-xs text-amber-700 border-amber-200 hover:bg-amber-50"><Undo2 className="h-3.5 w-3.5" />Unpublish {selectedCards.length}</Button>}
-                <Button size="sm" variant="outline" onClick={() => { setCommentClassScope('__selected'); setCommentTermScope('all'); setCommentSessionScope('all'); setCommentPreviews([]); setCommentOpen(true) }} className="h-8 gap-1.5 rounded-lg font-bold text-xs"><Wand2 className="h-3.5 w-3.5" />Comments</Button>
-              </motion.div>
-            )}
-          </AnimatePresence>
-
           {hasActiveFilters && (
             <div className="flex items-center justify-between pt-2 border-t border-slate-100">
               <p className="text-xs text-slate-500 font-semibold"><span className="font-black text-slate-800 tabular-nums">{filteredCards.length}</span> result(s)</p>
@@ -1372,40 +1593,82 @@ export default function AdminReportCardsPage() {
           )}
         </div>
 
-        {/* List */}
+        {/* Active class summary */}
+        {activeClassSummary && (
+          <div className="flex flex-col sm:flex-row sm:items-center gap-2 p-3 rounded-xl bg-gradient-to-r from-indigo-50 to-blue-50 border border-indigo-200/60">
+            <div className="flex items-center gap-2 min-w-0">
+              <GraduationCap className="h-4 w-4 text-indigo-600 shrink-0" />
+              <p className="text-xs font-black text-slate-800 truncate">{activeClassSummary.className}</p>
+              <Badge variant="outline" className={cn('text-[9px] font-bold', getLevelBadgeClass(activeClassSummary.level))}>{getClassLevelLabel(activeClassSummary.level)}</Badge>
+              <span className="text-[11px] text-slate-500 font-semibold tabular-nums">{activeClassSummary.approved} approved · {activeClassSummary.published} published · {activeClassSummary.pending} pending</span>
+            </div>
+            <div className="flex flex-wrap items-center gap-1.5 sm:ml-auto">
+              {activeClassSummary.pending > 0 && <Button size="sm" onClick={() => requestClassAction(activeClassSummary, 'approve')} className="h-9 sm:h-7 text-xs sm:text-[11px] font-bold bg-blue-600 hover:bg-blue-700 rounded-lg">Approve all ({activeClassSummary.pending})</Button>}
+              {activeClassSummary.approved > 0 && <Button size="sm" onClick={() => requestClassAction(activeClassSummary, 'publish')} className="h-9 sm:h-7 text-xs sm:text-[11px] font-bold bg-emerald-600 hover:bg-emerald-700 rounded-lg">Publish all ({activeClassSummary.approved})</Button>}
+              {activeClassSummary.published > 0 && <Button size="sm" variant="outline" onClick={() => requestClassAction(activeClassSummary, 'unpublish')} className="h-9 sm:h-7 text-xs sm:text-[11px] font-bold text-amber-700 border-amber-200 hover:bg-amber-50 rounded-lg">Unpublish all ({activeClassSummary.published})</Button>}
+            </div>
+          </div>
+        )}
+
+        {/* List header */}
+        {filteredCards.length > 0 && (
+          <div className="flex flex-wrap items-center gap-2 px-1">
+            <button onClick={togglePage} className="text-xs sm:text-[11px] font-bold text-slate-500 hover:text-slate-700 flex items-center gap-1.5 min-h-[36px] sm:min-h-0">
+              <span className={cn('h-5 w-5 sm:h-4 sm:w-4 rounded border-2 flex items-center justify-center transition-colors', isPageFullySelected ? 'bg-blue-600 border-blue-600' : pageSelectedCount > 0 ? 'bg-blue-200 border-blue-400' : 'border-slate-300')}>
+                {isPageFullySelected && <Check className="h-3 w-3 sm:h-2.5 sm:w-2.5 text-white" strokeWidth={3} />}
+              </span>
+              {isPageFullySelected ? `Deselect page (${paginatedCards.length})` : `Select page (${paginatedCards.length})`}
+            </button>
+            {filteredCards.length > paginatedCards.length && (
+              <button onClick={selectAllFiltered} className="text-xs sm:text-[11px] font-bold text-blue-600 hover:text-blue-700">Select all {filteredCards.length}</button>
+            )}
+            <span className="ml-auto text-xs sm:text-[11px] font-semibold text-slate-400 tabular-nums">Page {safePage} of {totalPages}</span>
+          </div>
+        )}
+
+        {/* Cards list */}
         {filteredCards.length === 0 ? (
-          <EmptyState title="No report cards found" description={searchQuery ? 'No report cards match your search.' : 'Generate report cards from the Broad Sheet page first.'} actionLabel={reportCards.length === 0 ? 'Go to Broad Sheet' : undefined} onAction={reportCards.length === 0 ? () => router.push('/admin/broadsheet') : undefined} />
+          <EmptyState
+            title="No report cards found"
+            description={searchQuery ? 'No report cards match your search.' : 'Generate report cards from the Broad Sheet page first.'}
+            actionLabel={reportCards.length === 0 ? 'Go to Broad Sheet' : undefined}
+            onAction={reportCards.length === 0 ? () => router.push('/admin/broadsheet') : undefined}
+          />
         ) : (
           <>
-            <div className="flex flex-wrap items-center gap-2 px-1">
-              <button onClick={togglePage} className="text-[11px] font-bold text-slate-500 hover:text-slate-700 flex items-center gap-1.5">
-                <span className={cn('h-4 w-4 rounded border-2 flex items-center justify-center transition-colors', isPageFullySelected ? 'bg-blue-600 border-blue-600' : pageSelectedCount > 0 ? 'bg-blue-200 border-blue-400' : 'border-slate-300')}>
-                  {isPageFullySelected && <Check className="h-2.5 w-2.5 text-white" strokeWidth={3} />}
-                </span>
-                {isPageFullySelected ? `Deselect page (${paginatedCards.length})` : `Select page (${paginatedCards.length})`}
-              </button>
-              {filteredCards.length > paginatedCards.length && (
-                <button onClick={selectAllFiltered} className="text-[11px] font-bold text-blue-600 hover:text-blue-700">Select all {filteredCards.length} filtered</button>
-              )}
-              <span className="ml-auto text-[11px] font-semibold text-slate-400 tabular-nums">Page {safePage} of {totalPages}</span>
-            </div>
-            <div className="space-y-2">
+            <div className="space-y-2.5 sm:space-y-2">
               {paginatedCards.map((card, i) => (
-                <ReportCardRow key={card.id} card={card} index={i} selected={selectedIds.has(card.id)} isProcessing={processingIds.has(card.id)}
-                  onToggleSelect={toggleSelect} onApprove={handleApprove} onReject={handleRejectRequest} onPublish={handlePublish}
-                  onUnpublish={handleUnpublishRequest} onView={handleView} onDelete={handleDeleteRequest} onGenerateSingle={handleGenerateSingle} />
+                <ReportCardRow
+                  key={card.id}
+                  card={card}
+                  index={i}
+                  selected={selectedIds.has(card.id)}
+                  isProcessing={processingIds.has(card.id)}
+                  onToggleSelect={toggleSelect}
+                  onApprove={handleApprove}
+                  onReject={handleRejectRequest}
+                  onPublish={handlePublish}
+                  onUnpublish={handleUnpublishRequest}
+                  onView={handleView}
+                  onDelete={handleDeleteRequest}
+                  onGenerateSingle={handleGenerateSingle}
+                />
               ))}
             </div>
+
+            {/* Pagination */}
             <div className="bg-white rounded-xl border border-slate-200/60 shadow-sm p-3 flex flex-col sm:flex-row items-center gap-2">
-              <p className="text-[11px] font-semibold text-slate-500 tabular-nums">Showing {(safePage - 1) * pageSize + 1}–{Math.min(safePage * pageSize, filteredCards.length)} of {filteredCards.length}</p>
+              <p className="text-[11px] font-semibold text-slate-500 tabular-nums">
+                Showing {(safePage - 1) * pageSize + 1}–{Math.min(safePage * pageSize, filteredCards.length)} of {filteredCards.length}
+              </p>
               <div className="flex items-center gap-1.5 sm:ml-auto">
                 <Select value={String(pageSize)} onValueChange={(v: string) => setPageSize(Number(v))}>
-                  <SelectTrigger className="h-8 w-[110px] text-[11px] font-bold"><SelectValue /></SelectTrigger>
+                  <SelectTrigger className="h-9 sm:h-8 w-[110px] text-[11px] font-bold"><SelectValue /></SelectTrigger>
                   <SelectContent><SelectItem value="25">25 / page</SelectItem><SelectItem value="50">50 / page</SelectItem><SelectItem value="100">100 / page</SelectItem></SelectContent>
                 </Select>
-                <Button size="sm" variant="outline" disabled={safePage <= 1} onClick={() => setCurrentPage(p => Math.max(1, p - 1))} className="h-8 w-8 p-0"><ChevronLeft className="h-4 w-4" /></Button>
+                <Button size="sm" variant="outline" disabled={safePage <= 1} onClick={() => setCurrentPage(p => Math.max(1, p - 1))} className="h-9 w-9 sm:h-8 sm:w-8 p-0 rounded-lg"><ChevronLeft className="h-4 w-4" /></Button>
                 <span className="text-[11px] font-black tabular-nums px-1">{safePage} / {totalPages}</span>
-                <Button size="sm" variant="outline" disabled={safePage >= totalPages} onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))} className="h-8 w-8 p-0"><ChevronRight className="h-4 w-4" /></Button>
+                <Button size="sm" variant="outline" disabled={safePage >= totalPages} onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))} className="h-9 w-9 sm:h-8 sm:w-8 p-0 rounded-lg"><ChevronRight className="h-4 w-4" /></Button>
               </div>
             </div>
           </>
@@ -1417,7 +1680,67 @@ export default function AdminReportCardsPage() {
         </footer>
       </div>
 
-      {/* View */}
+      {/* ── MOBILE STICKY BOTTOM SELECTION BAR ── */}
+      <AnimatePresence>
+        {selectedCards.length > 0 && (
+          <motion.div
+            initial={{ y: 100, opacity: 0 }}
+            animate={{ y: 0, opacity: 1 }}
+            exit={{ y: 100, opacity: 0 }}
+            transition={{ type: 'spring', stiffness: 300, damping: 30 }}
+            className="fixed bottom-0 left-0 right-0 z-40 bg-white border-t border-slate-200 shadow-2xl px-3 py-2.5 pb-[calc(0.625rem+env(safe-area-inset-bottom))] sm:hidden"
+          >
+            <div className="flex items-center gap-2">
+              <div className="flex-1 min-w-0">
+                <p className="text-xs font-black text-slate-900 tabular-nums">{selectedCards.length} selected</p>
+                <button onClick={clearSelection} className="text-[10px] font-bold text-slate-400 hover:text-slate-600">Clear selection</button>
+              </div>
+              {canBulkApprove && (
+                <Button size="sm" onClick={() => requestBulk('approve')} className="h-10 gap-1.5 bg-blue-600 hover:bg-blue-700 rounded-xl font-bold text-xs px-3">
+                  <ClipboardCheck className="h-4 w-4" />Approve
+                </Button>
+              )}
+              {canBulkPublish && (
+                <Button size="sm" onClick={() => requestBulk('publish')} className="h-10 gap-1.5 bg-emerald-600 hover:bg-emerald-700 rounded-xl font-bold text-xs px-3">
+                  <Send className="h-4 w-4" />Publish
+                </Button>
+              )}
+              {canBulkUnpublish && (
+                <Button size="sm" variant="outline" onClick={() => requestBulk('unpublish')} className="h-10 gap-1.5 rounded-xl font-bold text-xs px-3 text-amber-700 border-amber-200 hover:bg-amber-50">
+                  <Undo2 className="h-4 w-4" />Unpublish
+                </Button>
+              )}
+              <Button size="sm" variant="outline" onClick={() => { setCommentClassScope('__selected'); setCommentTermScope('all'); setCommentSessionScope('all'); setCommentPreviews([]); setCommentOpen(true) }} className="h-10 w-10 p-0 rounded-xl" aria-label="Generate comments">
+                <Wand2 className="h-4 w-4" />
+              </Button>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* ── DESKTOP FLOATING SELECTION BAR ── */}
+      <AnimatePresence>
+        {selectedCards.length > 0 && (
+          <motion.div
+            initial={{ opacity: 0, y: -8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -8 }}
+            className="hidden sm:block fixed bottom-4 left-1/2 -translate-x-1/2 z-40 bg-slate-900 text-white rounded-2xl shadow-2xl px-4 py-3"
+          >
+            <div className="flex items-center gap-3">
+              <span className="text-xs font-black tabular-nums">{selectedCards.length} selected</span>
+              <button onClick={clearSelection} className="text-[11px] font-bold text-slate-400 hover:text-white">Clear</button>
+              <div className="h-4 w-px bg-slate-700" />
+              {canBulkApprove && <Button size="sm" onClick={() => requestBulk('approve')} className="h-8 gap-1.5 bg-blue-600 hover:bg-blue-700 rounded-lg font-bold text-xs"><ClipboardCheck className="h-3.5 w-3.5" />Approve {selectedCards.length}</Button>}
+              {canBulkPublish && <Button size="sm" onClick={() => requestBulk('publish')} className="h-8 gap-1.5 bg-emerald-600 hover:bg-emerald-700 rounded-lg font-bold text-xs"><Send className="h-3.5 w-3.5" />Publish {selectedCards.length}</Button>}
+              {canBulkUnpublish && <Button size="sm" variant="outline" onClick={() => requestBulk('unpublish')} className="h-8 gap-1.5 rounded-lg font-bold text-xs text-amber-300 border-amber-700 hover:bg-amber-950"><Undo2 className="h-3.5 w-3.5" />Unpublish {selectedCards.length}</Button>}
+              <Button size="sm" variant="outline" onClick={() => { setCommentClassScope('__selected'); setCommentTermScope('all'); setCommentSessionScope('all'); setCommentPreviews([]); setCommentOpen(true) }} className="h-8 gap-1.5 rounded-lg font-bold text-xs text-white border-slate-600 hover:bg-slate-800"><Wand2 className="h-3.5 w-3.5" />Comments</Button>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* ── VIEW DIALOG ── */}
       <Dialog open={!!viewingCard} onOpenChange={(o) => !o && setViewingCard(null)}>
         <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto rounded-2xl">
           {viewingCard && (
@@ -1475,7 +1798,7 @@ export default function AdminReportCardsPage() {
         </DialogContent>
       </Dialog>
 
-      {/* Reject */}
+      {/* ── REJECT DIALOG ── */}
       <Dialog open={!!rejectingCard} onOpenChange={(o) => { if (!o) { setRejectingCard(null); setRejectionReason('') } }}>
         <DialogContent className="max-w-md rounded-2xl">
           {rejectingCard && (
@@ -1499,7 +1822,7 @@ export default function AdminReportCardsPage() {
         </DialogContent>
       </Dialog>
 
-      {/* Delete */}
+      {/* ── DELETE DIALOG ── */}
       <Dialog open={!!deletingCard} onOpenChange={(o) => !o && setDeletingCard(null)}>
         <DialogContent className="max-w-md rounded-2xl">
           {deletingCard && (
@@ -1517,7 +1840,7 @@ export default function AdminReportCardsPage() {
         </DialogContent>
       </Dialog>
 
-      {/* Bulk approve / publish / unpublish */}
+      {/* ── BULK DIALOG ── */}
       <Dialog open={!!bulkDialog} onOpenChange={(o) => !o && !bulkExecuting && setBulkDialog(null)}>
         <DialogContent className="max-w-md rounded-2xl max-h-[90vh] overflow-y-auto">
           {bulkDialog && (
@@ -1563,170 +1886,198 @@ export default function AdminReportCardsPage() {
         </DialogContent>
       </Dialog>
 
-      {/* Generate comments */}
+      {/* ── GENERATE COMMENTS DIALOG ── */}
       <Dialog open={commentOpen} onOpenChange={setCommentOpen}>
         <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto rounded-2xl">
           <DialogHeader>
             <div className="flex items-start gap-3">
               <div className="h-11 w-11 rounded-xl bg-violet-100 flex items-center justify-center shrink-0"><Wand2 className="h-5 w-5 text-violet-600" /></div>
-              <div className="min-w-0">
-                <DialogTitle className="text-lg font-black">Generate Randomized Comments</DialogTitle>
-                <DialogDescription className="text-xs">Unique per pupil within each class · Playgroup to Secondary aware · No two pupils in a class get the same comment.</DialogDescription>
+              <div className="flex-1 min-w-0">
+                <DialogTitle className="text-lg font-black">Generate Unique Comments</DialogTitle>
+                <DialogDescription className="text-xs">Randomized, level-aware comments — unique per pupil in each class</DialogDescription>
               </div>
             </div>
           </DialogHeader>
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-2">
-            <div className="col-span-2">
-              <p className="text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-1">Scope</p>
-              <Select value={commentClassScope} onValueChange={setCommentClassScope}>
-                <SelectTrigger className="h-9 text-xs font-semibold"><SelectValue /></SelectTrigger>
-                <SelectContent className="max-h-[300px]">
-                  <SelectItem value="__filtered">Current view ({filteredCards.length}) — grouped by class</SelectItem>
-                  {selectedCards.length > 0 && <SelectItem value="__selected">Selected ({selectedCards.length}) — grouped by class</SelectItem>}
-                  {availableClasses.map(c => <SelectItem key={c} value={c}>{c}</SelectItem>)}
-                </SelectContent>
-              </Select>
+
+          <div className="space-y-3">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+              <div className="space-y-1">
+                <label className="text-[10px] font-bold text-slate-500 uppercase tracking-widest">Class Scope</label>
+                <Select value={commentClassScope} onValueChange={setCommentClassScope}>
+                  <SelectTrigger className="h-9 text-xs"><SelectValue /></SelectTrigger>
+                  <SelectContent className="max-h-[320px]">
+                    <SelectItem value="__filtered" className="text-xs">Current filtered ({filteredCards.length})</SelectItem>
+                    <SelectItem value="__selected" className="text-xs">Selected ({selectedCards.length})</SelectItem>
+                    {availableClasses.map(cls => <SelectItem key={cls} value={cls} className="text-xs">{cls}</SelectItem>)}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-1">
+                <label className="text-[10px] font-bold text-slate-500 uppercase tracking-widest">Term</label>
+                <Select value={commentTermScope} onValueChange={setCommentTermScope}>
+                  <SelectTrigger className="h-9 text-xs"><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all" className="text-xs">All terms</SelectItem>
+                    {availableTerms.map(t => <SelectItem key={t} value={t} className="text-xs">{TERM_OPTIONS.find(o => o.value === t)?.label ?? t}</SelectItem>)}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-1">
+                <label className="text-[10px] font-bold text-slate-500 uppercase tracking-widest">Session</label>
+                <Select value={commentSessionScope} onValueChange={setCommentSessionScope}>
+                  <SelectTrigger className="h-9 text-xs"><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all" className="text-xs">All sessions</SelectItem>
+                    {availableYears.map(y => <SelectItem key={y} value={y} className="text-xs">{y}</SelectItem>)}
+                  </SelectContent>
+                </Select>
+              </div>
             </div>
-            <div>
-              <p className="text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-1">Target</p>
-              <Select value={commentTarget} onValueChange={(v: string) => setCommentTarget(v as CommentTarget)}>
-                <SelectTrigger className="h-9 text-xs font-semibold"><SelectValue /></SelectTrigger>
-                <SelectContent><SelectItem value="both">Teacher + Principal</SelectItem><SelectItem value="teacher">Teacher only</SelectItem><SelectItem value="principal">Principal only</SelectItem></SelectContent>
-              </Select>
-            </div>
-            <div>
-              <p className="text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-1">Mode</p>
-              <Select value={commentMode} onValueChange={(v: string) => setCommentMode(v as CommentMode)}>
-                <SelectTrigger className="h-9 text-xs font-semibold"><SelectValue /></SelectTrigger>
-                <SelectContent><SelectItem value="empty_only">Only empty</SelectItem><SelectItem value="overwrite">Overwrite all</SelectItem></SelectContent>
-              </Select>
-            </div>
-            {commentClassScope !== '__filtered' && commentClassScope !== '__selected' && (
-              <>
-                <div>
-                  <p className="text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-1">Term</p>
-                  <Select value={commentTermScope} onValueChange={setCommentTermScope}>
-                    <SelectTrigger className="h-9 text-xs font-semibold"><SelectValue /></SelectTrigger>
-                    <SelectContent><SelectItem value="all">All Terms</SelectItem>{availableTerms.map(t => <SelectItem key={t} value={t}>{t}</SelectItem>)}</SelectContent>
-                  </Select>
+
+            <div className="flex flex-wrap gap-2">
+              <div className="flex-1 min-w-[200px]">
+                <label className="text-[10px] font-bold text-slate-500 uppercase tracking-widest block mb-1">Target</label>
+                <div className="flex gap-1.5">
+                  {(['both', 'teacher', 'principal'] as CommentTarget[]).map(t => (
+                    <button key={t} onClick={() => setCommentTarget(t)} className={cn('flex-1 h-9 rounded-lg text-xs font-bold border transition-all', commentTarget === t ? 'bg-violet-600 text-white border-violet-600' : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50')}>
+                      {t === 'both' ? 'Both' : t === 'teacher' ? 'Teacher' : 'Principal'}
+                    </button>
+                  ))}
                 </div>
-                <div>
-                  <p className="text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-1">Session</p>
-                  <Select value={commentSessionScope} onValueChange={setCommentSessionScope}>
-                    <SelectTrigger className="h-9 text-xs font-semibold"><SelectValue /></SelectTrigger>
-                    <SelectContent><SelectItem value="all">All Sessions</SelectItem>{availableYears.map(y => <SelectItem key={y} value={y}>{y}</SelectItem>)}</SelectContent>
-                  </Select>
+              </div>
+              <div className="flex-1 min-w-[200px]">
+                <label className="text-[10px] font-bold text-slate-500 uppercase tracking-widest block mb-1">Mode</label>
+                <div className="flex gap-1.5">
+                  {(['empty_only', 'overwrite'] as CommentMode[]).map(m => (
+                    <button key={m} onClick={() => setCommentMode(m)} className={cn('flex-1 h-9 rounded-lg text-xs font-bold border transition-all', commentMode === m ? 'bg-violet-600 text-white border-violet-600' : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50')}>
+                      {m === 'empty_only' ? 'Empty only' : 'Overwrite'}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 flex items-center gap-2">
+              <Users className="h-4 w-4 text-slate-500 shrink-0" />
+              <p className="text-xs font-semibold text-slate-600"><span className="font-black text-slate-900 tabular-nums">{commentScopeCards.length}</span> pupil(s) in scope</p>
+              <Button size="sm" onClick={handleGeneratePreviews} disabled={commentGenerating || commentScopeCards.length === 0} className="ml-auto h-8 bg-violet-600 hover:bg-violet-700 font-bold text-xs gap-1.5">
+                {commentGenerating ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5" />}
+                Generate
+              </Button>
+            </div>
+
+            {commentPreviews.length > 0 && (
+              <>
+                <div className="flex items-center justify-between">
+                  <p className="text-xs font-bold text-slate-700">{commentPreviews.length} preview(s)</p>
+                  <div className="flex items-center gap-2">
+                    {commentsAllUnique ? (
+                      <span className="flex items-center gap-1 text-[10px] font-bold text-emerald-700"><CheckCircle2 className="h-3 w-3" />All unique</span>
+                    ) : (
+                      <span className="flex items-center gap-1 text-[10px] font-bold text-amber-700"><AlertTriangle className="h-3 w-3" />{commentDuplicates.teacher.length + commentDuplicates.principal.length} duplicate(s)</span>
+                    )}
+                  </div>
+                </div>
+                <div className="max-h-[320px] overflow-y-auto space-y-2">
+                  {commentPreviews.map(pv => (
+                    <div key={pv.cardId} className="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
+                      <div className="flex items-center gap-2">
+                        <div className={cn('h-7 w-7 rounded-lg flex items-center justify-center text-white font-black text-[10px] bg-gradient-to-br shrink-0', getAvatarGradient(pv.studentName))}>{getInitials(pv.studentName)}</div>
+                        <span className="font-bold text-xs text-slate-800 truncate">{pv.studentName}</span>
+                        <span className="text-[10px] text-slate-400 font-semibold">{pv.className}</span>
+                        {pv.average != null && <span className={cn('ml-auto text-[9px] font-black px-1.5 py-0.5 rounded border tabular-nums', getAverageColor(pv.average))}>{pv.average.toFixed(1)}%</span>}
+                      </div>
+                      {(commentTarget === 'teacher' || commentTarget === 'both') && (
+                        <div className="space-y-1">
+                          <div className="flex items-center justify-between">
+                            <label className="text-[9px] font-bold text-emerald-700 uppercase tracking-widest">Teacher</label>
+                            <button onClick={() => handleRegenerateOne(pv.cardId, 'teacher')} className="text-[10px] font-bold text-violet-600 hover:text-violet-700 flex items-center gap-1"><RefreshCw className="h-2.5 w-2.5" />Regenerate</button>
+                          </div>
+                          <Textarea value={pv.teacherComment} onChange={e => setCommentPreviews(prev => prev.map(p => p.cardId === pv.cardId ? { ...p, teacherComment: e.target.value, teacherEdited: true } : p))} className="text-xs min-h-[50px] resize-none rounded-lg" />
+                        </div>
+                      )}
+                      {(commentTarget === 'principal' || commentTarget === 'both') && (
+                        <div className="space-y-1">
+                          <div className="flex items-center justify-between">
+                            <label className="text-[9px] font-bold text-blue-700 uppercase tracking-widest">Principal</label>
+                            <button onClick={() => handleRegenerateOne(pv.cardId, 'principal')} className="text-[10px] font-bold text-violet-600 hover:text-violet-700 flex items-center gap-1"><RefreshCw className="h-2.5 w-2.5" />Regenerate</button>
+                          </div>
+                          <Textarea value={pv.principalComment} onChange={e => setCommentPreviews(prev => prev.map(p => p.cardId === pv.cardId ? { ...p, principalComment: e.target.value, principalEdited: true } : p))} className="text-xs min-h-[50px] resize-none rounded-lg" />
+                        </div>
+                      )}
+                    </div>
+                  ))}
                 </div>
               </>
             )}
           </div>
-          <div className="flex flex-wrap items-center gap-2 p-3 rounded-xl bg-violet-50/60 border border-violet-200/60">
-            <p className="text-xs font-bold text-slate-700 tabular-nums">{commentScopeCards.length} pupil(s) in scope</p>
+
+          <DialogFooter className="gap-2">
+            <Button variant="outline" onClick={() => setCommentOpen(false)} disabled={commentSaving}>Cancel</Button>
             {commentPreviews.length > 0 && (
-              <span className={cn('text-[10px] font-black px-2 py-1 rounded-full border', commentsAllUnique ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-rose-50 text-rose-700 border-rose-200')}>
-                {commentsAllUnique ? 'All unique — no duplicates' : `Duplicates: T${commentDuplicates.teacher.length} P${commentDuplicates.principal.length}`}
-              </span>
+              <Button onClick={() => void handleSaveComments()} disabled={commentSaving} className="bg-violet-600 hover:bg-violet-700 font-bold gap-1.5">
+                {commentSaving ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />}
+                Save {commentPreviews.length} comment(s)
+              </Button>
             )}
-            <div className="flex gap-1.5 ml-auto">
-              <Button size="sm" variant="outline" onClick={handleGeneratePreviews} disabled={commentGenerating || commentScopeCards.length === 0} className="h-8 text-xs font-bold gap-1.5">
-                {commentGenerating ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Wand2 className="h-3.5 w-3.5" />}{commentPreviews.length > 0 ? 'Regenerate all' : 'Generate'}
-              </Button>
-              <Button size="sm" onClick={() => void handleSaveComments()} disabled={commentPreviews.length === 0 || commentSaving || !commentsAllUnique} className="h-8 text-xs font-bold gap-1.5 bg-violet-600 hover:bg-violet-700">
-                {commentSaving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-3.5 w-3.5" />}Save {commentPreviews.length > 0 ? `(${commentPreviews.length})` : ''}
-              </Button>
-            </div>
-          </div>
+          </DialogFooter>
           {commentSaveProgress && (
             <div className="space-y-1">
               <div className="h-1.5 rounded-full bg-slate-100 overflow-hidden"><div className="h-full bg-violet-600 transition-all" style={{ width: `${Math.round((commentSaveProgress.current / Math.max(1, commentSaveProgress.total)) * 100)}%` }} /></div>
-              <p className="text-[10px] font-bold text-slate-500 tabular-nums">Saving {commentSaveProgress.current}/{commentSaveProgress.total}</p>
+              <p className="text-[10px] font-bold text-slate-500 tabular-nums text-center">{commentSaveProgress.current}/{commentSaveProgress.total}</p>
             </div>
           )}
-          {commentPreviews.length === 0 ? (
-            <div className="text-center py-8 text-xs text-slate-500">Choose a scope and tap <span className="font-black">Generate</span> to preview randomized, unique comments per class.<br />You can edit any comment before saving.</div>
-          ) : (
-            <div className="space-y-2 max-h-[380px] overflow-y-auto pr-1">
-              {commentPreviews.map(p => (
-                <div key={p.cardId} className="p-3 rounded-xl border border-slate-200 bg-white space-y-2">
-                  <div className="flex items-center gap-2">
-                    <div className={cn('h-7 w-7 rounded-lg flex items-center justify-center text-white font-black text-[10px] bg-gradient-to-br shrink-0', getAvatarGradient(p.studentName))}>{getInitials(p.studentName)}</div>
-                    <p className="text-xs font-black truncate">{p.studentName}</p>
-                    <span className="text-[10px] text-slate-400 font-semibold ml-auto shrink-0">{p.className}{p.average != null ? ` · ${Number(p.average).toFixed(1)}%` : ''}</span>
-                  </div>
-                  {(commentTarget === 'teacher' || commentTarget === 'both') && (
-                    <div>
-                      <div className="flex items-center gap-2 mb-1">
-                        <p className="text-[9px] font-bold text-emerald-700 uppercase tracking-widest">Teacher</p>
-                        {p.teacherEdited && <span className="text-[9px] font-bold text-slate-400">Edited</span>}
-                        <button onClick={() => handleRegenerateOne(p.cardId, 'teacher')} className="ml-auto text-[10px] font-bold text-violet-600 hover:text-violet-700">Regenerate</button>
-                      </div>
-                      <Textarea value={p.teacherComment} onChange={e => setCommentPreviews(prev => prev.map(x => x.cardId === p.cardId ? { ...x, teacherComment: e.target.value, teacherEdited: true } : x))} className="min-h-[60px] text-xs resize-none" />
-                    </div>
-                  )}
-                  {(commentTarget === 'principal' || commentTarget === 'both') && (
-                    <div>
-                      <div className="flex items-center gap-2 mb-1">
-                        <p className="text-[9px] font-bold text-blue-700 uppercase tracking-widest">Principal</p>
-                        {p.principalEdited && <span className="text-[9px] font-bold text-slate-400">Edited</span>}
-                        <button onClick={() => handleRegenerateOne(p.cardId, 'principal')} className="ml-auto text-[10px] font-bold text-violet-600 hover:text-violet-700">Regenerate</button>
-                      </div>
-                      <Textarea value={p.principalComment} onChange={e => setCommentPreviews(prev => prev.map(x => x.cardId === p.cardId ? { ...x, principalComment: e.target.value, principalEdited: true } : x))} className="min-h-[60px] text-xs resize-none" />
-                    </div>
-                  )}
-                </div>
-              ))}
-            </div>
-          )}
-          <DialogFooter><Button variant="outline" onClick={() => setCommentOpen(false)}>Close</Button></DialogFooter>
         </DialogContent>
       </Dialog>
 
-      {/* Publish by class */}
+      {/* ── PUBLISH BY CLASS DIALOG ── */}
       <Dialog open={publishByClassOpen} onOpenChange={setPublishByClassOpen}>
-        <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto rounded-2xl">
+        <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto rounded-2xl">
           <DialogHeader>
             <div className="flex items-start gap-3">
               <div className="h-11 w-11 rounded-xl bg-slate-900 flex items-center justify-center shrink-0"><GraduationCap className="h-5 w-5 text-white" /></div>
-              <div><DialogTitle className="text-lg font-black">Publish by Class</DialogTitle><DialogDescription className="text-xs">Includes Playgroup & Early Years · Respects current Term/Session filters.</DialogDescription></div>
+              <div>
+                <DialogTitle className="text-lg font-black">Publish by Class</DialogTitle>
+                <DialogDescription className="text-xs">Approve, publish or unpublish all report cards in a class</DialogDescription>
+              </div>
             </div>
           </DialogHeader>
+
           <div className="relative">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400" />
-            <Input placeholder="Search classes..." value={classSearchQuery} onChange={e => setClassSearchQuery(e.target.value)} className="pl-8 h-9 text-sm rounded-lg" />
+            <Input placeholder="Search classes..." value={classSearchQuery} onChange={e => setClassSearchQuery(e.target.value)} className="pl-9 h-10 text-sm rounded-lg" />
           </div>
-          <div className="space-y-2 max-h-[420px] overflow-y-auto pr-1">
-            {filteredClassSummaries.length === 0 && <p className="text-center text-xs text-slate-500 py-8">No classes found.</p>}
-            {filteredClassSummaries.map(s => {
-              const pct = s.total > 0 ? Math.round((s.published / s.total) * 100) : 0
-              return (
-                <div key={s.className} className="p-3 rounded-xl border border-slate-200 bg-white">
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <p className="text-sm font-black truncate">{s.className}</p>
-                    <Badge variant="outline" className={cn('text-[9px] font-bold', getLevelBadgeClass(s.level))}>{getClassLevelLabel(s.level)}</Badge>
-                    <span className="ml-auto text-[11px] font-bold text-slate-500 tabular-nums">{s.total} total</span>
+
+          <div className="max-h-[400px] overflow-y-auto space-y-2">
+            {filteredClassSummaries.length === 0 ? (
+              <div className="text-center py-8 text-xs text-slate-400 font-semibold">No classes match your search.</div>
+            ) : (
+              filteredClassSummaries.map(summary => (
+                <div key={summary.className} className="p-3 rounded-xl border border-slate-200 bg-white space-y-2">
+                  <div className="flex items-center gap-2">
+                    <p className="text-sm font-black text-slate-900 truncate">{summary.className}</p>
+                    <Badge variant="outline" className={cn('text-[9px] font-bold', getLevelBadgeClass(summary.level))}>{getClassLevelLabel(summary.level)}</Badge>
+                    <span className="ml-auto text-[10px] text-slate-400 font-semibold tabular-nums">{summary.total} pupil(s)</span>
                   </div>
-                  <div className="mt-2 h-1.5 rounded-full bg-slate-100 overflow-hidden"><div className="h-full bg-emerald-500 transition-all" style={{ width: `${pct}%` }} /></div>
-                  <div className="mt-1.5 flex items-center gap-2 text-[10px] font-bold tabular-nums flex-wrap">
-                    <span className="text-amber-700">{s.pending} pending</span><span className="text-slate-300">·</span>
-                    <span className="text-blue-700">{s.approved} approved</span><span className="text-slate-300">·</span>
-                    <span className="text-emerald-700">{s.published} published</span><span className="text-slate-300">·</span>
-                    <span className="text-rose-600">{s.rejected} rejected</span>
+                  <div className="flex flex-wrap gap-1.5 text-[10px] font-bold">
+                    {summary.pending > 0 && <span className="px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200">{summary.pending} pending</span>}
+                    {summary.approved > 0 && <span className="px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200">{summary.approved} approved</span>}
+                    {summary.published > 0 && <span className="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">{summary.published} published</span>}
+                    {summary.rejected > 0 && <span className="px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200">{summary.rejected} rejected</span>}
                   </div>
-                  {s.total === 0 ? (
-                    <p className="mt-2 text-[11px] text-slate-400 font-semibold">No report cards generated yet — generate from Broad Sheet.</p>
-                  ) : (
-                    <div className="mt-2 flex flex-wrap gap-1.5">
-                      {s.pending > 0 && <Button size="sm" onClick={() => requestClassAction(s, 'approve')} className="h-7 text-[11px] font-bold bg-blue-600 hover:bg-blue-700">Approve all ({s.pending})</Button>}
-                      {s.approved > 0 && <Button size="sm" onClick={() => requestClassAction(s, 'publish')} className="h-7 text-[11px] font-bold bg-emerald-600 hover:bg-emerald-700">Publish all ({s.approved})</Button>}
-                      {s.published > 0 && <Button size="sm" variant="outline" onClick={() => requestClassAction(s, 'unpublish')} className="h-7 text-[11px] font-bold text-amber-700 border-amber-200 hover:bg-amber-50">Unpublish all ({s.published})</Button>}
-                      <Button size="sm" variant="ghost" onClick={() => { setPublishByClassOpen(false); openCommentDialog(s.className) }} className="h-7 text-[11px] font-bold"><Wand2 className="h-3 w-3 mr-1" />Comments</Button>
-                    </div>
-                  )}
+                  <div className="flex flex-wrap gap-1.5">
+                    {summary.pending > 0 && <Button size="sm" onClick={() => requestClassAction(summary, 'approve')} className="h-8 text-[11px] font-bold bg-blue-600 hover:bg-blue-700 gap-1"><ClipboardCheck className="h-3 w-3" />Approve all</Button>}
+                    {summary.approved > 0 && <Button size="sm" onClick={() => requestClassAction(summary, 'publish')} className="h-8 text-[11px] font-bold bg-emerald-600 hover:bg-emerald-700 gap-1"><Send className="h-3 w-3" />Publish all</Button>}
+                    {summary.published > 0 && <Button size="sm" variant="outline" onClick={() => requestClassAction(summary, 'unpublish')} className="h-8 text-[11px] font-bold text-amber-700 border-amber-200 hover:bg-amber-50 gap-1"><Undo2 className="h-3 w-3" />Unpublish all</Button>}
+                  </div>
                 </div>
-              )
-            })}
+              ))
+            )}
           </div>
-          <DialogFooter><Button variant="outline" onClick={() => setPublishByClassOpen(false)}>Close</Button></DialogFooter>
+
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setPublishByClassOpen(false)}>Close</Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
     </div>
