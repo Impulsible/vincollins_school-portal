@@ -151,11 +151,11 @@ function Card({
 }) {
   return (
     <motion.div
-      initial={{ opacity: 0, y: 12 }}
+      initial={{ opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ delay, duration: 0.3, ease: 'easeOut' }}
+      transition={{ delay, duration: 0.25, ease: 'easeOut' }}
       className={cn(
-        'rounded-2xl border border-slate-200/70 bg-white shadow-sm',
+        'w-full max-w-full min-w-0 rounded-2xl border border-slate-200/80 bg-white shadow-sm overflow-hidden box-border',
         className
       )}
     >
@@ -180,12 +180,12 @@ function SectionHeader({
   accentBg?: string
 }) {
   return (
-    <div className="flex items-center justify-between gap-3">
-      <div className="flex items-center gap-2.5 min-w-0">
+    <div className="flex items-center justify-between gap-2 w-full min-w-0">
+      <div className="flex items-center gap-2.5 min-w-0 flex-1">
         <div className={cn('rounded-xl p-2 shrink-0', accentBg)}>
           <Icon className={cn('h-4 w-4', accent)} />
         </div>
-        <div className="min-w-0">
+        <div className="min-w-0 flex-1">
           <h3 className="text-sm sm:text-base font-bold text-slate-900 truncate leading-tight">
             {title}
           </h3>
@@ -196,7 +196,7 @@ function SectionHeader({
           )}
         </div>
       </div>
-      {action}
+      {action && <div className="shrink-0">{action}</div>}
     </div>
   )
 }
@@ -206,7 +206,7 @@ function ViewAllButton({ onClick, label = 'View all' }: { onClick: () => void; l
     <button
       type="button"
       onClick={onClick}
-      className="group inline-flex shrink-0 items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-slate-500 transition-all hover:bg-slate-100 hover:text-slate-900"
+      className="group inline-flex shrink-0 items-center gap-1 rounded-lg px-2 py-1 text-xs font-semibold text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900"
     >
       <span className="whitespace-nowrap">{label}</span>
       <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
@@ -224,12 +224,12 @@ function EmptyState({
   description: string
 }) {
   return (
-    <div className="rounded-2xl border border-dashed border-slate-200 bg-slate-50/50 px-4 py-10 text-center">
-      <div className="mx-auto w-12 h-12 rounded-2xl bg-white border border-slate-200 flex items-center justify-center mb-3">
+    <div className="w-full max-w-full rounded-2xl border border-dashed border-slate-200 bg-slate-50/50 px-4 py-8 text-center box-border">
+      <div className="mx-auto w-11 h-11 rounded-2xl bg-white border border-slate-200 flex items-center justify-center mb-2.5 shadow-2xs">
         <Icon className="h-5 w-5 text-slate-400" />
       </div>
-      <p className="text-sm font-bold text-slate-700">{title}</p>
-      <p className="mt-1 text-xs text-slate-500 max-w-xs mx-auto">{description}</p>
+      <p className="text-xs sm:text-sm font-bold text-slate-800">{title}</p>
+      <p className="mt-0.5 text-xs text-slate-500 max-w-xs mx-auto leading-relaxed">{description}</p>
     </div>
   )
 }
@@ -258,26 +258,26 @@ function StatTile({
 }: StatTileConfig & { delay?: number }) {
   return (
     <motion.div
-      initial={{ opacity: 0, y: 12 }}
+      initial={{ opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ delay, duration: 0.3, ease: 'easeOut' }}
-      className="group relative overflow-hidden rounded-2xl border border-slate-200/70 bg-white shadow-sm hover:shadow-md hover:border-slate-300 transition-all"
+      transition={{ delay, duration: 0.25, ease: 'easeOut' }}
+      className="group relative w-full min-w-0 max-w-full overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm hover:border-slate-300 transition-all isolate box-border"
     >
       <div className={cn(
-        'absolute -top-6 -right-6 w-24 h-24 rounded-full opacity-10 blur-2xl transition-opacity group-hover:opacity-20',
+        'absolute -top-6 -right-6 w-20 h-20 rounded-full opacity-10 blur-xl pointer-events-none',
         gradient
       )} />
 
-      <div className="relative p-4 sm:p-5">
-        <div className="flex items-start justify-between gap-3">
+      <div className="relative p-3.5 sm:p-5">
+        <div className="flex items-start justify-between gap-2">
           <div className="min-w-0 flex-1">
-            <p className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-slate-400">
+            <p className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-slate-400 truncate">
               {title}
             </p>
-            <p className="mt-2 text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900 leading-none">
+            <p className="mt-1.5 text-xl sm:text-2xl font-extrabold tracking-tight text-slate-900 leading-none truncate">
               {value}
             </p>
-            <p className="mt-1.5 text-[11px] sm:text-xs text-slate-500 truncate">
+            <p className="mt-1 text-[10px] sm:text-xs text-slate-500 truncate">
               {subtitle}
             </p>
           </div>
@@ -324,10 +324,10 @@ export function OverviewTab({
       : 'Recorded by teachers'
 
   return (
-    <div className="space-y-4 sm:space-y-6">
+    <div className="w-full max-w-full min-w-0 space-y-4 sm:space-y-6 overflow-x-hidden box-border">
 
       {/* STAT TILES */}
-      <div className="grid grid-cols-2 xl:grid-cols-4 gap-2.5 sm:gap-3">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3 w-full min-w-0">
         <StatTile
           icon={BarChart3}
           title="Attendance"
@@ -336,7 +336,7 @@ export function OverviewTab({
           gradient="bg-emerald-500"
           iconBg="bg-emerald-50"
           iconColor="text-emerald-600"
-          delay={0.05}
+          delay={0.03}
         />
         <StatTile
           icon={FileText}
@@ -346,7 +346,7 @@ export function OverviewTab({
           gradient="bg-blue-500"
           iconBg="bg-blue-50"
           iconColor="text-blue-600"
-          delay={0.1}
+          delay={0.06}
         />
         <StatTile
           icon={AlertCircle}
@@ -356,7 +356,7 @@ export function OverviewTab({
           gradient="bg-amber-500"
           iconBg="bg-amber-50"
           iconColor="text-amber-600"
-          delay={0.15}
+          delay={0.09}
         />
         <StatTile
           icon={Users}
@@ -366,16 +366,16 @@ export function OverviewTab({
           gradient="bg-violet-500"
           iconBg="bg-violet-50"
           iconColor="text-violet-600"
-          delay={0.2}
+          delay={0.12}
         />
       </div>
 
       {/* TASKS + NOTES */}
-      <div className="grid gap-4 sm:gap-6 xl:grid-cols-[1.35fr_1fr]">
+      <div className="grid gap-4 sm:gap-6 xl:grid-cols-[1.35fr_1fr] w-full min-w-0">
 
         {/* Recent Tasks */}
-        <Card delay={0.25}>
-          <div className="p-4 sm:p-5">
+        <Card delay={0.15}>
+          <div className="p-3.5 sm:p-5 w-full min-w-0">
             <SectionHeader
               icon={FileText}
               title="Recent Tasks"
@@ -385,7 +385,7 @@ export function OverviewTab({
               action={<ViewAllButton onClick={() => handleTabChange('assignments')} />}
             />
 
-            <div className="mt-4 sm:mt-5 space-y-2">
+            <div className="mt-3.5 sm:mt-5 space-y-2 w-full min-w-0">
               {recentAssignments.length > 0 ? (
                 recentAssignments.slice(0, 4).map((a, idx) => {
                   const s = getStatusStyle(a.status)
@@ -395,18 +395,18 @@ export function OverviewTab({
                       key={a.id}
                       type="button"
                       onClick={() => handleTabChange('assignments')}
-                      initial={{ opacity: 0, x: -8 }}
-                      animate={{ opacity: 1, x: 0 }}
-                      transition={{ delay: 0.3 + idx * 0.04 }}
-                      className="group w-full flex items-start gap-3 rounded-xl border border-slate-200/70 bg-white p-3 text-left transition-all hover:border-slate-300 hover:shadow-sm hover:bg-slate-50/50 active:scale-[0.99]"
+                      initial={{ opacity: 0, y: 4 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={{ delay: 0.2 + idx * 0.03 }}
+                      className="group w-full min-w-0 flex items-start gap-2.5 sm:gap-3 rounded-xl border border-slate-200/80 bg-white p-2.5 sm:p-3 text-left transition-all hover:border-slate-300 hover:shadow-xs hover:bg-slate-50/50 active:scale-[0.99] box-border"
                     >
                       <div className={cn('shrink-0 rounded-lg p-1.5', s.bg)}>
                         <Icon className={cn('h-3.5 w-3.5', s.iconColor)} />
                       </div>
 
                       <div className="min-w-0 flex-1">
-                        <div className="flex items-start justify-between gap-2">
-                          <p className="text-sm font-bold text-slate-900 leading-tight truncate">
+                        <div className="flex items-start justify-between gap-2 w-full">
+                          <p className="text-xs sm:text-sm font-bold text-slate-900 leading-tight truncate">
                             {a.title}
                           </p>
                           <span className={cn(
@@ -419,8 +419,8 @@ export function OverviewTab({
                           </span>
                         </div>
 
-                        <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] text-slate-500">
-                          <span className="font-medium">{a.subject}</span>
+                        <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[10px] sm:text-[11px] text-slate-500">
+                          <span className="font-medium text-slate-700">{a.subject}</span>
                           {a.due_date && (
                             <>
                               <span className="text-slate-300">·</span>
@@ -453,8 +453,8 @@ export function OverviewTab({
         </Card>
 
         {/* Recent Notes */}
-        <Card delay={0.3}>
-          <div className="p-4 sm:p-5">
+        <Card delay={0.2}>
+          <div className="p-3.5 sm:p-5 w-full min-w-0">
             <SectionHeader
               icon={NotebookPen}
               title="Recent Notes"
@@ -464,28 +464,28 @@ export function OverviewTab({
               action={<ViewAllButton onClick={() => handleTabChange('notes')} />}
             />
 
-            <div className="mt-4 sm:mt-5 space-y-2">
+            <div className="mt-3.5 sm:mt-5 space-y-2 w-full min-w-0">
               {recentNotes.length > 0 ? (
                 recentNotes.slice(0, 4).map((note, idx) => (
                   <motion.button
                     key={note.id}
                     type="button"
                     onClick={() => handleTabChange('notes')}
-                    initial={{ opacity: 0, x: -8 }}
-                    animate={{ opacity: 1, x: 0 }}
-                    transition={{ delay: 0.35 + idx * 0.04 }}
-                    className="group w-full flex items-start gap-3 rounded-xl border border-slate-200/70 bg-white p-3 text-left transition-all hover:border-slate-300 hover:shadow-sm hover:bg-slate-50/50 active:scale-[0.99]"
+                    initial={{ opacity: 0, y: 4 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ delay: 0.25 + idx * 0.03 }}
+                    className="group w-full min-w-0 flex items-start gap-2.5 sm:gap-3 rounded-xl border border-slate-200/80 bg-white p-2.5 sm:p-3 text-left transition-all hover:border-slate-300 hover:shadow-xs hover:bg-slate-50/50 active:scale-[0.99] box-border"
                   >
                     <div className="shrink-0 rounded-lg bg-violet-50 p-1.5">
                       <NotebookPen className="h-3.5 w-3.5 text-violet-600" />
                     </div>
 
                     <div className="min-w-0 flex-1">
-                      <p className="text-sm font-bold text-slate-900 leading-tight truncate">
+                      <p className="text-xs sm:text-sm font-bold text-slate-900 leading-tight truncate">
                         {note.title}
                       </p>
-                      <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] text-slate-500">
-                        <span className="font-medium">{note.subject || 'General'}</span>
+                      <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[10px] sm:text-[11px] text-slate-500">
+                        <span className="font-medium text-slate-700">{note.subject || 'General'}</span>
                         {note.created_at && (
                           <>
                             <span className="text-slate-300">·</span>
@@ -512,8 +512,8 @@ export function OverviewTab({
       </div>
 
       {/* CLASSMATES */}
-      <Card delay={0.35}>
-        <div className="p-4 sm:p-5">
+      <Card delay={0.25}>
+        <div className="p-3.5 sm:p-5 w-full min-w-0">
           <SectionHeader
             icon={Users}
             title="My Classmates"
@@ -528,9 +528,9 @@ export function OverviewTab({
             }
           />
 
-          <div className="mt-4 sm:mt-5">
+          <div className="mt-3.5 sm:mt-5 w-full min-w-0">
             {displayClassmates.length > 0 ? (
-              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2.5">
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2 sm:gap-2.5 w-full min-w-0">
                 {displayClassmates.map((c, idx) => {
                   const name = getDisplayName(c)
                   return (
@@ -538,16 +538,16 @@ export function OverviewTab({
                       key={c.id}
                       type="button"
                       onClick={() => handleTabChange('classmates')}
-                      initial={{ opacity: 0, scale: 0.95 }}
-                      animate={{ opacity: 1, scale: 1 }}
-                      transition={{ delay: 0.4 + idx * 0.03 }}
-                      className="group flex items-center gap-2.5 rounded-xl border border-slate-200/70 bg-white p-2.5 transition-all hover:border-slate-300 hover:shadow-sm hover:bg-slate-50/50 active:scale-[0.98] text-left"
+                      initial={{ opacity: 0, y: 4 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={{ delay: 0.3 + idx * 0.02 }}
+                      className="group flex items-center gap-2 sm:gap-2.5 rounded-xl border border-slate-200/80 bg-white p-2 sm:p-2.5 transition-all hover:border-slate-300 hover:shadow-xs hover:bg-slate-50/50 active:scale-[0.98] text-left w-full min-w-0 box-border"
                     >
-                      <Avatar className="h-9 w-9 shrink-0 ring-2 ring-white shadow-sm">
-                        {c.photo_url && <AvatarImage src={c.photo_url} alt={name} />}
+                      <Avatar className="h-8 w-8 sm:h-9 sm:w-9 shrink-0 ring-1 ring-slate-100 shadow-2xs">
+                        {c.photo_url && <AvatarImage src={c.photo_url} alt={name} className="object-cover" />}
                         <AvatarFallback
                           className={cn(
-                            'text-white text-xs font-bold bg-gradient-to-br',
+                            'text-white text-[11px] font-bold bg-gradient-to-br',
                             getAvatarGradient(name)
                           )}
                         >
@@ -556,10 +556,10 @@ export function OverviewTab({
                       </Avatar>
 
                       <div className="min-w-0 flex-1">
-                        <p className="truncate text-xs sm:text-sm font-bold text-slate-900 leading-tight">
+                        <p className="truncate text-xs font-bold text-slate-900 leading-tight">
                           {name}
                         </p>
-                        <p className="truncate text-[10px] sm:text-[11px] text-slate-500 mt-0.5">
+                        <p className="truncate text-[10px] text-slate-500 mt-0.5">
                           {c.class || 'Classmate'}
                         </p>
                       </div>
