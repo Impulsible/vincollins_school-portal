@@ -182,8 +182,6 @@ export function UserProvider({ children }: { children: ReactNode }) {
               setUser(parsed)
               setLoading(false)
               fetchInProgressRef.current = false
-              // ⚠️ We return early ONLY if we don't need to check for updates.
-              // For now, we will proceed to Supabase to ensure the session is valid.
             }
           } catch {
             console.warn('⚠️ [UserContext] Invalid cache, ignoring')
@@ -210,10 +208,10 @@ export function UserProvider({ children }: { children: ReactNode }) {
       if (session?.user) {
         console.log('👤 [UserContext] User found in session:', session.user.email)
         
-        // ✅ Fetch profile data
+        // ✅ Fetch profile data (Notice: class_arm and class_name removed)
         const { data: profile, error: profileError } = await supabase
           .from('profiles')
-          .select('id, full_name, display_name, first_name, last_name, middle_name, email, photo_url, avatar_url, role, class, class_arm, vin_id, phone, address, guardian_name, guardian_phone, date_of_birth, gender, admission_number, admission_year')
+          .select('id, full_name, display_name, first_name, last_name, middle_name, email, photo_url, avatar_url, role, class, vin_id, phone, address, guardian_name, guardian_phone, date_of_birth, gender, admission_number, admission_year')
           .eq('id', session.user.id)
           .maybeSingle()
 
@@ -250,7 +248,6 @@ export function UserProvider({ children }: { children: ReactNode }) {
         let photoUrl = profile?.photo_url || session.user.user_metadata?.photo_url
         let avatarUrl = profile?.avatar_url || session.user.user_metadata?.avatar_url
 
-        // If Supabase returned null, but we have a cached user with a photo, KEEP the cached photo
         if (!photoUrl && cachedUser?.photo_url) {
           console.log('🖼️ [UserContext] DB returned null photo, keeping cached photo_url:', cachedUser.photo_url)
           photoUrl = cachedUser.photo_url
@@ -271,13 +268,11 @@ export function UserProvider({ children }: { children: ReactNode }) {
           avatar_url: avatarUrl,
           photo_url: photoUrl,
           class: profile?.class || null,
-          class_arm: profile?.class_arm || null,
+          class_arm: null,
           vin_id: profile?.vin_id || null,
         }
         
         console.log('✅ [UserContext] User data set:', userData)
-        console.log('✅ [UserContext] userData.first_name:', userData.first_name)
-        console.log('✅ [UserContext] userData.photo_url:', userData.photo_url)
         
         setUser(userData)
         localStorage.setItem('auth_user', JSON.stringify(userData))

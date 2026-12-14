@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-unused-vars */
 /* eslint-disable @typescript-eslint/no-explicit-any */
 'use client'
 
@@ -9,20 +8,12 @@ import {
   Calendar,
   ChevronDown,
   ChevronUp,
-  FileText,
-  BookOpen
+  FileText
 } from 'lucide-react'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Card, CardContent } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select'
 
 interface NotesTabProps {
   notes: any[]
@@ -40,64 +31,67 @@ export function NotesTab({ notes, profile }: NotesTabProps) {
   )
 
   return (
-    <div className="space-y-6">
+    <div className="w-full max-w-full space-y-4 sm:space-y-6">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-display text-[#0A2472]">Notes</h1>
-          <p className="text-sm text-slate-500">Study notes for your classes</p>
+          <h1 className="text-xl sm:text-2xl font-bold text-[#0A2472]">Class Notes</h1>
+          <p className="text-xs sm:text-sm text-slate-500">Read and study materials posted by teachers</p>
         </div>
-        <Badge variant="default" className="text-sm">
-          {notes.length} Notes Available
+        <Badge variant="default" className="text-xs self-start sm:self-auto">
+          {notes.length} {notes.length === 1 ? 'Note' : 'Notes'} Available
         </Badge>
       </div>
 
       {/* Search */}
-      <Card className="border-0 shadow-soft">
-        <CardContent className="p-4">
+      <Card className="border border-slate-100 shadow-sm rounded-2xl overflow-hidden">
+        <CardContent className="p-3 sm:p-4">
           <div className="relative">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
             <Input
-              placeholder="Search notes..."
+              placeholder="Search notes by subject or title..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="pl-10"
+              className="pl-9 h-10 text-sm rounded-xl w-full"
             />
           </div>
         </CardContent>
       </Card>
 
       {/* Notes List */}
-      <Card className="border-0 shadow-soft">
+      <Card className="border border-slate-100 shadow-sm rounded-2xl overflow-hidden">
         <CardContent className="p-0">
           {filteredNotes.length === 0 ? (
-            <div className="text-center py-12">
-              <div className="text-5xl mb-4">📓</div>
-              <p className="text-slate-400 text-sm">No notes available</p>
+            <div className="text-center py-12 px-4">
+              <div className="text-4xl sm:text-5xl mb-3">📓</div>
+              <p className="text-slate-500 font-medium text-sm">No notes available</p>
+              <p className="text-slate-400 text-xs mt-1">Study notes from your teachers will show up here</p>
             </div>
           ) : (
             <div className="divide-y divide-slate-100">
               {filteredNotes.map((note: any) => (
-                <div key={note.id} className="p-4 hover:bg-slate-50/50 transition-colors">
+                <div key={note.id} className="p-3.5 sm:p-4 hover:bg-slate-50/60 transition-colors">
                   <div 
-                    className="flex items-start gap-3 cursor-pointer"
+                    className="flex items-start gap-2.5 sm:gap-3.5 cursor-pointer"
                     onClick={() => setExpandedId(expandedId === note.id ? null : note.id)}
                   >
-                    <div className="mt-0.5">
-                      <NotebookPen className="w-5 h-5 text-violet-500" />
+                    <div className="mt-1">
+                      <NotebookPen className="w-4 h-4 sm:w-5 sm:h-5 text-violet-500 shrink-0" />
                     </div>
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center gap-2">
-                        <h3 className="font-semibold text-slate-800 text-sm">
+                    
+                    <div className="flex-1 min-w-0 pr-1">
+                      <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+                        <h3 className="font-semibold text-slate-800 text-xs sm:text-sm break-words line-clamp-1 sm:line-clamp-none">
                           {note.title}
                         </h3>
                         {note.subject && (
-                          <Badge variant="outline" className="text-xs">
+                          <Badge variant="outline" className="text-[10px] sm:text-xs px-2 py-0.5 shrink-0">
                             {note.subject}
                           </Badge>
                         )}
                       </div>
-                      <div className="flex items-center gap-4 mt-1 text-xs text-slate-400">
+
+                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-1 text-[11px] sm:text-xs text-slate-400">
                         <span>Class: {note.class || profile?.class || 'General'}</span>
                         {note.created_at && (
                           <>
@@ -110,29 +104,31 @@ export function NotesTab({ notes, profile }: NotesTabProps) {
                         )}
                       </div>
                     </div>
-                    <Button variant="ghost" size="sm" className="h-8 w-8 p-0">
+
+                    <Button variant="ghost" size="sm" className="h-8 w-8 p-0 rounded-lg shrink-0">
                       {expandedId === note.id ? (
-                        <ChevronUp className="w-4 h-4" />
+                        <ChevronUp className="w-4 h-4 text-slate-500" />
                       ) : (
-                        <ChevronDown className="w-4 h-4" />
+                        <ChevronDown className="w-4 h-4 text-slate-500" />
                       )}
                     </Button>
                   </div>
 
                   {/* Expanded Content */}
                   {expandedId === note.id && (
-                    <div className="mt-3 pl-7 border-t border-slate-100 pt-3">
-                      <div className="prose prose-sm max-w-none text-slate-600">
-                        <p className="whitespace-pre-wrap">{note.content || 'No content available'}</p>
+                    <div className="mt-3 pt-3 border-t border-slate-100 pl-0 sm:pl-7">
+                      <div className="prose prose-sm max-w-none text-xs sm:text-sm text-slate-600">
+                        <p className="whitespace-pre-wrap leading-relaxed">{note.content || 'No content available'}</p>
                       </div>
+
                       {note.attachments && note.attachments.length > 0 && (
-                        <div className="mt-3">
-                          <p className="text-xs font-medium text-slate-500">Attachments:</p>
-                          <div className="flex flex-wrap gap-2 mt-1">
+                        <div className="mt-3 pt-2">
+                          <p className="text-[11px] font-semibold text-slate-500 mb-1.5">Attachments:</p>
+                          <div className="flex flex-wrap gap-2">
                             {note.attachments.map((file: string, i: number) => (
-                              <Button key={i} variant="outline" size="sm" className="text-xs">
-                                <FileText className="w-3 h-3 mr-1" />
-                                {file}
+                              <Button key={i} variant="outline" size="sm" className="text-xs h-8 rounded-lg gap-1.5">
+                                <FileText className="w-3.5 h-3.5 text-slate-500" />
+                                <span className="truncate max-w-[180px]">{file}</span>
                               </Button>
                             ))}
                           </div>

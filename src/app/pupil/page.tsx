@@ -36,7 +36,7 @@ interface PupilProfile {
   full_name: string
   display_name: string
   email: string
-  first_name?: string          // 👈 FIX #1: Added
+  first_name?: string
   class?: string
   class_arm?: string
   phone?: string
@@ -170,7 +170,6 @@ function convertToAssignment(raw: RawAssignment): Assignment {
 }
 
 const LOADING_TIMEOUT_MS = 10000
-
 const TOTAL_SUBJECTS = 22
 
 const PRIMARY_SUBJECTS = [
@@ -196,7 +195,6 @@ const DEFAULT_STATS: DashboardStats = {
   totalNotes: 0,
 }
 
-// ── Tab Configuration ──────────────────────────────────────────────────────────
 type TabId = 'overview' | 'assignments' | 'notes' | 'report-cards' | 'classmates'
 
 interface TabConfig {
@@ -208,7 +206,7 @@ interface TabConfig {
 }
 
 // ═══════════════════════════════════════════════════════════════════════════════
-// Tab Navigation
+// Tab Navigation (Responsive & Mobile-Contained)
 // ═══════════════════════════════════════════════════════════════════════════════
 function TabNavigation({
   activeTab,
@@ -232,7 +230,6 @@ function TabNavigation({
   ]
 
   const showViewToggle = ['assignments', 'notes', 'report-cards', 'classmates'].includes(activeTab)
-
   const scrollRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -242,12 +239,12 @@ function TabNavigation({
   }, [activeTab])
 
   return (
-    <div className="flex items-center gap-2 sm:gap-3">
+    <div className="flex items-center gap-2 w-full max-w-full overflow-hidden">
       <div
         ref={scrollRef}
-        className="flex-1 min-w-0 relative bg-white rounded-2xl border border-slate-200/70 shadow-sm p-1 overflow-x-auto scrollbar-none"
+        className="flex-1 min-w-0 w-full relative bg-white rounded-2xl border border-slate-200/70 shadow-sm p-1 overflow-x-auto scrollbar-none"
       >
-        <div className="flex items-center gap-0.5 min-w-max relative">
+        <div className="flex items-center gap-1 min-w-max relative">
           {tabs.map(({ id, label, shortLabel, icon: Icon, count }) => {
             const isActive = activeTab === id
             return (
@@ -257,16 +254,14 @@ function TabNavigation({
                 type="button"
                 onClick={() => onTabChange(id)}
                 className={cn(
-                  'relative flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 h-9 sm:h-10 rounded-xl transition-colors z-10 shrink-0 whitespace-nowrap',
-                  isActive
-                    ? 'text-white'
-                    : 'text-slate-500 hover:text-slate-800'
+                  'relative flex items-center gap-1.5 px-3 sm:px-4 h-9 sm:h-10 rounded-xl transition-colors z-10 shrink-0 select-none',
+                  isActive ? 'text-white' : 'text-slate-500 hover:text-slate-800'
                 )}
               >
                 {isActive && (
                   <motion.div
                     layoutId="active-tab-pill"
-                    className="absolute inset-0 rounded-xl bg-gradient-to-br from-emerald-500 to-emerald-600 shadow-md shadow-emerald-500/30"
+                    className="absolute inset-0 rounded-xl bg-gradient-to-br from-emerald-500 to-emerald-600 shadow-sm shadow-emerald-500/20"
                     transition={{ type: 'spring', stiffness: 400, damping: 32 }}
                   />
                 )}
@@ -281,9 +276,7 @@ function TabNavigation({
                   <span
                     className={cn(
                       'relative z-10 min-w-[18px] h-[18px] px-1 rounded-full text-[10px] font-bold flex items-center justify-center transition-colors',
-                      isActive
-                        ? 'bg-white/25 text-white'
-                        : 'bg-slate-100 text-slate-500'
+                      isActive ? 'bg-white/25 text-white' : 'bg-slate-100 text-slate-500'
                     )}
                   >
                     {count > 99 ? '99+' : count}
@@ -312,9 +305,7 @@ function TabNavigation({
                   key={mode}
                   type="button"
                   onClick={() => onViewModeChange(mode)}
-                  className={cn(
-                    'relative w-9 h-9 rounded-xl flex items-center justify-center transition-colors z-10'
-                  )}
+                  className="relative w-9 h-9 rounded-xl flex items-center justify-center transition-colors z-10"
                 >
                   {isActive && (
                     <motion.div
@@ -339,35 +330,25 @@ function TabNavigation({
   )
 }
 
-// ── Loading Timeout Error ────────────────────────────────────────────────────
 function LoadingTimeoutError({ onRetry }: { onRetry: () => void }) {
   return (
     <div className="min-h-[60vh] flex flex-col items-center justify-center px-4">
-      <motion.div
-        initial={{ scale: 0 }}
-        animate={{ scale: 1 }}
-        transition={{ type: 'spring', duration: 0.6 }}
-      >
-        <div className="w-24 h-24 rounded-full bg-amber-100 flex items-center justify-center mx-auto mb-4">
-          <AlertTriangle className="w-12 h-12 text-amber-500" />
+      <motion.div initial={{ scale: 0 }} animate={{ scale: 1 }} transition={{ type: 'spring', duration: 0.6 }}>
+        <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-full bg-amber-100 flex items-center justify-center mx-auto mb-4">
+          <AlertTriangle className="w-10 h-10 sm:w-12 sm:h-12 text-amber-500" />
         </div>
       </motion.div>
-      <h3 className="text-2xl font-bold text-slate-700 mb-2">Taking too long</h3>
-      <p className="text-slate-500 text-center mb-6">
-        We&apos;re having trouble loading your dashboard. Please try again.
+      <h3 className="text-xl sm:text-2xl font-bold text-slate-700 mb-2">Taking too long</h3>
+      <p className="text-sm text-slate-500 text-center mb-6 max-w-sm">
+        We&apos;re having trouble loading your dashboard. Please check your connection and try again.
       </p>
-      <Button
-        onClick={onRetry}
-        className="bg-emerald-600 hover:bg-emerald-700 text-white px-8 py-3 rounded-xl"
-      >
-        <RefreshCw className="w-4 h-4 mr-2" />
-        Try Again
+      <Button onClick={onRetry} className="bg-emerald-600 hover:bg-emerald-700 text-white px-8 py-2.5 rounded-xl text-sm">
+        <RefreshCw className="w-4 h-4 mr-2" /> Try Again
       </Button>
     </div>
   )
 }
 
-// ── Main Component ─────────────────────────────────────────────────────────────
 export default function PupilDashboardPage() {
   const router = useRouter()
   const { user: contextUser, loading: authLoading, isAuthenticated, logout } = useUser()
@@ -391,7 +372,7 @@ export default function PupilDashboardPage() {
   const dataFetchedRef = useRef(false)
   const profileFetchedRef = useRef(false)
 
-  // ─── Fetch Current Term ─────────────────────────────────────────────────────
+  // Fetch Current Term
   useEffect(() => {
     const loadTerm = async () => {
       try {
@@ -416,14 +397,13 @@ export default function PupilDashboardPage() {
     loadTerm()
   }, [])
 
-  // ─── Fetch Profile ──────────────────────────────────────────────────────────
+  // Fetch Profile
   useEffect(() => {
     if (profileFetchedRef.current || !contextUser?.id) return
 
     const fetchProfile = async () => {
       try {
         setProfileLoading(true)
-
         const { data, error } = await supabase
           .from('profiles')
           .select('*')
@@ -431,13 +411,7 @@ export default function PupilDashboardPage() {
           .single() as any
 
         if (error) {
-          if (error.code === 'PGRST116') {
-            console.log('ℹ️ [Dashboard] No profile found for user, using user data...')
-            setProfile(null)
-          } else {
-            console.error('❌ [Dashboard] Error fetching profile:', error.message || error)
-            setProfile(null)
-          }
+          setProfile(null)
           setProfileLoading(false)
           return
         }
@@ -450,7 +424,7 @@ export default function PupilDashboardPage() {
             full_name: profileData.full_name || profileData.display_name || 'Pupil',
             display_name: profileData.display_name,
             email: profileData.email,
-            first_name: profileData.first_name || '',  // 👈 FIX #2: Added
+            first_name: profileData.first_name || '',
             class: profileData.class,
             class_arm: profileData.class_arm,
             phone: profileData.phone,
@@ -466,7 +440,7 @@ export default function PupilDashboardPage() {
           profileFetchedRef.current = true
         }
       } catch (error) {
-        console.error('❌ [Dashboard] Error:', error)
+        console.error('Error fetching profile:', error)
         setProfile(null)
       } finally {
         setProfileLoading(false)
@@ -476,7 +450,7 @@ export default function PupilDashboardPage() {
     fetchProfile()
   }, [contextUser?.id])
 
-  // ─── Auth Check ─────────────────────────────────────────────────────────────
+  // Auth Check
   useEffect(() => {
     if (!authLoading && (!isAuthenticated || !contextUser)) {
       router.replace('/portal')
@@ -488,7 +462,7 @@ export default function PupilDashboardPage() {
     }
   }, [authLoading, isAuthenticated, contextUser, router])
 
-  // ─── Fetch Dashboard Data ──────────────────────────────────────────────────
+  // Fetch Dashboard Data
   useEffect(() => {
     if (authLoading || isLoadingTerm || profileLoading) return
     if (!isAuthenticated || !contextUser?.id) return
@@ -505,7 +479,7 @@ export default function PupilDashboardPage() {
       try {
         const userId = contextUser.id
 
-        // ─── Fetch Classmates ──────────────────────────────────────────────
+        // Fetch Classmates
         let classmates: Classmate[] = []
         try {
           const { data: userProfile } = await supabase
@@ -515,9 +489,8 @@ export default function PupilDashboardPage() {
             .single()
 
           const userClass = userProfile?.class || ''
-
           if (userClass) {
-            const { data, error } = await supabase
+            const { data } = await supabase
               .from('profiles')
               .select('id, full_name, email, photo_url, class, first_name, last_name, display_name, vin_id, gender')
               .ilike('class', userClass)
@@ -525,78 +498,68 @@ export default function PupilDashboardPage() {
               .neq('id', userId)
               .order('full_name', { ascending: true })
 
-            if (!error && data) {
-              classmates = data as Classmate[]
-            }
+            if (data) classmates = data as Classmate[]
           }
         } catch (error) {
           console.log('ℹ️ Error fetching classmates:', error)
         }
 
-        // ─── Fetch Assignments ─────────────────────────────────────────────
+        // Fetch Assignments
         let assignments: Assignment[] = []
         try {
-          const { data, error } = await supabase
+          const { data } = await supabase
             .from('assignments')
             .select('*')
             .eq('status', 'published')
             .limit(10) as any
 
-          if (!error && data) {
-            assignments = (data as RawAssignment[]).map(convertToAssignment)
-          }
+          if (data) assignments = (data as RawAssignment[]).map(convertToAssignment)
         } catch {
-          console.log('ℹ️ Assignments table not found, using empty data')
+          console.log('ℹ️ Assignments not found')
         }
 
-        // ─── Fetch Notes ───────────────────────────────────────────────────
+        // Fetch Notes
         let notes: Note[] = []
         try {
-          const { data, error } = await supabase
+          const { data } = await supabase
             .from('notes')
             .select('*')
             .limit(10) as any
 
-          if (!error && data) {
-            notes = data as Note[]
-          }
+          if (data) notes = data as Note[]
         } catch {
-          console.log('ℹ️ Notes table not found, using empty data')
+          console.log('ℹ️ Notes not found')
         }
 
-        // ─── Fetch Report Cards ────────────────────────────────────────────
+        // Fetch Report Cards
         let reportCards: ReportCard[] = []
         try {
-          const { data, error } = await supabase
+          const { data } = await supabase
             .from('report_cards')
             .select('*')
             .eq('student_id', userId)
             .limit(10) as any
 
-          if (!error && data) {
-            reportCards = data as ReportCard[]
-          }
+          if (data) reportCards = data as ReportCard[]
         } catch {
-          console.log('ℹ️ Report cards table not found, using empty data')
+          console.log('ℹ️ Report cards not found')
         }
 
-        // ─── Fetch Term Progress ──────────────────────────────────────────
+        // Fetch Term Progress
         let progressData: Record<string, unknown> | null = null
         try {
-          const { data, error } = await supabase
+          const { data } = await supabase
             .from('student_term_progress')
             .select('*')
             .eq('student_id', userId)
             .maybeSingle() as any
 
-          if (!error && data) {
-            progressData = data as Record<string, unknown>
-          }
+          if (data) progressData = data as Record<string, unknown>
         } catch {
-          console.log('ℹ️ Term progress table not found')
+          console.log('ℹ️ Term progress not found')
         }
 
-        // ─── Fetch Subject Scores from primary_scores ──────────────────
+        // Fetch Subject Scores
         let subjectStats = {
           completedSubjects: 0,
           totalSubjects: TOTAL_SUBJECTS,
@@ -607,18 +570,14 @@ export default function PupilDashboardPage() {
         }
 
         try {
-          console.log('📊 [Dashboard] Fetching subject scores for pupil:', userId)
-
-          const { data: scores, error: scoresError } = await supabase
+          const { data: scores } = await supabase
             .from('primary_scores')
             .select('subject, ca_score, exam_score, total_score')
             .eq('student_id', userId)
             .eq('term', currentTerm)
             .eq('academic_year', currentSession)
 
-          if (!scoresError && scores) {
-            console.log('✅ [Dashboard] Found scores:', scores.length)
-
+          if (scores) {
             const subjectMap: Record<string, { ca: number; exam: number; total: number }> = {}
             PRIMARY_SUBJECTS.forEach(sub => {
               subjectMap[sub] = { ca: 0, exam: 0, total: 0 }
@@ -660,19 +619,13 @@ export default function PupilDashboardPage() {
               totalMarksPossible: TOTAL_SUBJECTS * 100,
               subjectScores: subjectMap
             }
-
-            console.log('📊 [Dashboard] Subject stats:', subjectStats)
-          } else {
-            console.log('ℹ️ No scores found or error fetching:', scoresError)
           }
         } catch (error) {
           console.error('Error fetching subject scores:', error)
         }
 
         const pendingAssignments = assignments.filter((a: Assignment) => a.status === 'pending').length
-        const completedAssignments = assignments.filter(
-          (a: Assignment) => a.status === 'completed' || a.status === 'submitted'
-        ).length
+        const completedAssignments = assignments.filter((a: Assignment) => a.status === 'completed' || a.status === 'submitted').length
 
         const newData: DashboardData = {
           stats: {
@@ -695,7 +648,6 @@ export default function PupilDashboardPage() {
 
         setDashboardData(newData)
         setLoading(false)
-
         localStorage.setItem('pupil_dashboard_cache', JSON.stringify(newData))
       } catch (error) {
         console.error('Error fetching dashboard:', error)
@@ -714,7 +666,6 @@ export default function PupilDashboardPage() {
     }
   }, [contextUser?.id, authLoading, isAuthenticated, loading, profile, profileLoading, isLoadingTerm, currentTerm, currentSession])
 
-  // ─── Handle Logout ──────────────────────────────────────────────────────────
   const handleLogout = useCallback(async () => {
     await logout()
     router.push('/portal')
@@ -737,59 +688,6 @@ export default function PupilDashboardPage() {
     window.location.reload()
   }
 
-  const handleBackgroundRefresh = useCallback(async () => {
-    if (!isAuthenticated || !contextUser?.id || refreshing) return
-
-    setRefreshing(true)
-
-    try {
-      const { data: userProfile } = await supabase
-        .from('profiles')
-        .select('class')
-        .eq('id', contextUser.id)
-        .single()
-
-      const userClass = userProfile?.class || ''
-
-      if (userClass) {
-        const { data } = await supabase
-          .from('profiles')
-          .select('id, full_name, email, photo_url, class, first_name, last_name, display_name, vin_id, gender')
-          .ilike('class', userClass)
-          .in('role', ['student', 'pupil'])
-          .neq('id', contextUser.id)
-          .order('full_name', { ascending: true }) as any
-
-        if (data) {
-          setDashboardData((prev) => {
-            if (!prev) return prev
-            return {
-              ...prev,
-              stats: {
-                ...prev.stats,
-                classmates: data as Classmate[],
-              },
-            }
-          })
-        }
-      }
-    } catch (error) {
-      console.error('Background refresh failed:', error)
-    } finally {
-      setRefreshing(false)
-    }
-  }, [contextUser, isAuthenticated, refreshing])
-
-  useEffect(() => {
-    if (!isAuthenticated || !contextUser) return
-
-    const interval = setInterval(() => {
-      handleBackgroundRefresh()
-    }, 60000)
-
-    return () => clearInterval(interval)
-  }, [isAuthenticated, contextUser, handleBackgroundRefresh])
-
   const dashboardMetrics = useMemo(() => {
     const totalAssignments = stats.totalAssignments || 0
     const completedAssignments = stats.completedAssignments || 0
@@ -803,18 +701,10 @@ export default function PupilDashboardPage() {
       pendingAssignments,
       totalNotes,
       totalClassmates,
-      completionRate:
-        totalAssignments > 0 ? Math.round((completedAssignments / totalAssignments) * 100) : 0,
+      completionRate: totalAssignments > 0 ? Math.round((completedAssignments / totalAssignments) * 100) : 0,
     }
-  }, [
-    stats.totalAssignments,
-    stats.completedAssignments,
-    stats.pendingAssignments,
-    stats.totalNotes,
-    stats.classmates,
-  ])
+  }, [stats])
 
-  // ─── Tab counts ─────────────────────────────────────────────────────────────
   const tabCounts = useMemo<Record<TabId, number | undefined>>(() => ({
     overview: undefined,
     assignments: stats.totalAssignments || undefined,
@@ -823,9 +713,7 @@ export default function PupilDashboardPage() {
     classmates: stats.classmates?.length || undefined,
   }), [stats])
 
-  // ─── Loading States ──────────────────────────────────────────────────────────
-  const showLoadingSpinner =
-    (loading && !dashboardData && !loadingTimeout) || authLoading || isLoadingTerm || profileLoading
+  const showLoadingSpinner = (loading && !dashboardData && !loadingTimeout) || authLoading || isLoadingTerm || profileLoading
 
   if (showLoadingSpinner) {
     return <PupilLoadingState profile={contextUser} onLogout={handleLogout} />
@@ -836,7 +724,6 @@ export default function PupilDashboardPage() {
   }
 
   if (!contextUser || (contextUser.role !== 'student' && contextUser.role !== 'pupil')) {
-    console.log('🚫 [Dashboard] User not valid, returning null')
     return null
   }
 
@@ -846,7 +733,7 @@ export default function PupilDashboardPage() {
     full_name: profile?.full_name || contextUser.full_name || contextUser.first_name || 'Pupil',
     display_name: profile?.display_name || contextUser.full_name || contextUser.first_name || 'Pupil',
     email: profile?.email || contextUser.email || '',
-    first_name: profile?.first_name || contextUser.first_name || '',  // 👈 FIX #3: Added
+    first_name: profile?.first_name || contextUser.first_name || '',
     class: profile?.class || contextUser.class || '',
     class_arm: profile?.class_arm || contextUser.class_arm || '',
     phone: profile?.phone,
@@ -866,7 +753,6 @@ export default function PupilDashboardPage() {
     setActiveSection(tab as TabId)
   }
 
-  // ─── Render Tab Content ──────────────────────────────────────────────────────
   const renderTabContent = () => {
     switch (activeSection) {
       case 'overview':
@@ -911,26 +797,26 @@ export default function PupilDashboardPage() {
   }
 
   return (
-    <div className="space-y-4 sm:space-y-6 pb-8">
-      {/* Refresh Indicator */}
+    <div className="w-full max-w-7xl mx-auto px-3.5 sm:px-6 lg:px-8 space-y-4 sm:space-y-6 pb-24 sm:pb-12 overflow-x-hidden">
+      {/* Background Refresh Indicator */}
       <AnimatePresence>
         {refreshing && (
           <motion.div
             initial={{ opacity: 0, y: 20, scale: 0.9 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 20, scale: 0.9 }}
-            className="fixed bottom-4 right-4 z-50 bg-white/95 backdrop-blur-md rounded-full shadow-xl px-4 py-2.5 flex items-center gap-2 text-sm text-slate-600 border border-slate-200/60"
+            className="fixed bottom-20 sm:bottom-6 right-4 z-50 bg-white/95 backdrop-blur-md rounded-full shadow-lg px-3.5 py-2 flex items-center gap-2 text-xs sm:text-sm text-slate-600 border border-slate-200/80"
           >
-            <Loader2 className="w-4 h-4 animate-spin text-emerald-600" />
-            <span className="font-semibold">Updating...</span>
+            <Loader2 className="w-3.5 h-3.5 animate-spin text-emerald-600" />
+            <span className="font-semibold">Syncing...</span>
           </motion.div>
         )}
       </AnimatePresence>
 
-      {/* Banner — now passing firstName (FIX #4) */}
+      {/* Banner */}
       <PupilBanner
         fullName={profileForTab.full_name || 'Pupil'}
-        firstName={profileForTab.first_name}   // 👈 FIX #4: THE KEY FIX
+        firstName={profileForTab.first_name}
         pupilId={profileForTab.id}
         class={profileForTab.class}
         classArm={profileForTab.class_arm}
@@ -962,10 +848,11 @@ export default function PupilDashboardPage() {
       <AnimatePresence mode="wait">
         <motion.div
           key={activeSection}
-          initial={{ opacity: 0, y: 12 }}
+          initial={{ opacity: 0, y: 8 }}
           animate={{ opacity: 1, y: 0 }}
-          exit={{ opacity: 0, y: -12 }}
-          transition={{ duration: 0.25, ease: 'easeOut' }}
+          exit={{ opacity: 0, y: -8 }}
+          transition={{ duration: 0.2, ease: 'easeOut' }}
+          className="w-full max-w-full"
         >
           {renderTabContent()}
         </motion.div>

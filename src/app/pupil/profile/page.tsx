@@ -27,6 +27,7 @@ import {
   UserCheck,
   Award,
   X,
+  Sparkles,
 } from 'lucide-react'
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
@@ -75,7 +76,7 @@ export default function PupilProfilePage() {
           .from('profiles')
           .select('*')
           .eq('id', user.id)
-          .single()
+          .maybeSingle()
 
         if (profileError) {
           console.error('Error fetching profile:', profileError)
@@ -106,13 +107,11 @@ export default function PupilProfilePage() {
       return
     }
 
-    // Validate file type
     if (!file.type.startsWith('image/')) {
-      toast.error('Please upload an image file (JPEG, PNG, etc.)')
+      toast.error('Please upload an image file (JPEG, PNG, WebP)')
       return
     }
 
-    // Validate file size (max 2MB)
     if (file.size > 2 * 1024 * 1024) {
       toast.error('Image must be less than 2MB')
       return
@@ -121,19 +120,15 @@ export default function PupilProfilePage() {
     setIsUploading(true)
 
     try {
-      // Create unique file name
       const fileExt = file.name.split('.').pop()
       const fileName = `${profile.id}-${Date.now()}.${fileExt}`
       const filePath = `${profile.id}/${fileName}`
 
-      console.log('📤 Uploading file:', filePath)
-
-      // Upload to Supabase Storage
       const { error: uploadError } = await supabase.storage
         .from('profiles')
         .upload(filePath, file, {
           cacheControl: '3600',
-          upsert: true
+          upsert: true,
         })
 
       if (uploadError) {
@@ -143,21 +138,15 @@ export default function PupilProfilePage() {
         return
       }
 
-      console.log('✅ Upload successful')
-
-      // Get public URL
       const { data: { publicUrl } } = supabase.storage
         .from('profiles')
         .getPublicUrl(filePath)
 
-      console.log('📸 Public URL:', publicUrl)
-
-      // Update profile with new photo URL
       const { error: updateError } = await supabase
         .from('profiles')
         .update({
           photo_url: publicUrl,
-          updated_at: new Date().toISOString()
+          updated_at: new Date().toISOString(),
         })
         .eq('id', profile.id)
 
@@ -168,9 +157,8 @@ export default function PupilProfilePage() {
         return
       }
 
-      // Update local state
-      setProfile(prev => prev ? { ...prev, photo_url: publicUrl } : null)
-      setFormData(prev => ({ ...prev, photo_url: publicUrl }))
+      setProfile((prev) => (prev ? { ...prev, photo_url: publicUrl } : null))
+      setFormData((prev) => ({ ...prev, photo_url: publicUrl }))
 
       toast.success('Profile photo updated successfully!')
     } catch (error) {
@@ -193,7 +181,7 @@ export default function PupilProfilePage() {
         .from('profiles')
         .update({
           photo_url: null,
-          updated_at: new Date().toISOString()
+          updated_at: new Date().toISOString(),
         })
         .eq('id', profile.id)
 
@@ -203,8 +191,8 @@ export default function PupilProfilePage() {
         return
       }
 
-      setProfile(prev => prev ? { ...prev, photo_url: undefined } : null)
-      setFormData(prev => ({ ...prev, photo_url: undefined }))
+      setProfile((prev) => (prev ? { ...prev, photo_url: undefined } : null))
+      setFormData((prev) => ({ ...prev, photo_url: undefined }))
       toast.success('Profile photo removed')
     } catch (error) {
       console.error('Error:', error)
@@ -240,7 +228,7 @@ export default function PupilProfilePage() {
         return
       }
 
-      setProfile(prev => ({ ...prev, ...formData } as PupilProfile))
+      setProfile((prev) => ({ ...prev, ...formData } as PupilProfile))
       setIsEditing(false)
       toast.success('Profile updated successfully!')
     } catch (error) {
@@ -251,33 +239,24 @@ export default function PupilProfilePage() {
     }
   }
 
-  // ─── Get initials ──────────────────────────────────────────────────────────
   const getInitials = (name: string) => {
     if (!name) return 'P'
-    const parts = name.split(' ')
+    const parts = name.trim().split(/\s+/)
     if (parts.length >= 2) return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase()
     return parts[0][0]?.toUpperCase() || 'P'
   }
 
-  // ─── Get role colors ──────────────────────────────────────────────────────
-  const roleColors = {
-    primary: '#059669',
-    light: '#ECFDF5',
-    dark: '#047857',
-  }
-
   if (loading || userLoading) {
     return (
-      <div className="flex items-center justify-center min-h-[60vh]">
+      <div className="flex items-center justify-center min-h-[60vh] px-4">
         <div className="flex flex-col items-center gap-3">
           <Loader2 className="w-8 h-8 animate-spin text-emerald-600" />
-          <p className="text-sm text-slate-400">Loading profile...</p>
+          <p className="text-sm font-medium text-slate-500">Loading your profile...</p>
         </div>
       </div>
     )
   }
 
-  // ✅ FIX: Check for both 'student' and 'pupil' roles
   if (!user || (user.role !== 'student' && user.role !== 'pupil')) {
     router.replace('/portal')
     return null
@@ -289,135 +268,150 @@ export default function PupilProfilePage() {
   const photoUrl = profile?.photo_url
 
   return (
-    <div className="min-h-screen bg-slate-50">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+    <div className="min-h-screen bg-slate-50/70 w-full max-w-full overflow-x-hidden pb-28 sm:pb-16">
+      <div className="max-w-5xl mx-auto px-3.5 sm:px-6 lg:px-8 py-4 sm:py-6 space-y-4 sm:space-y-6">
         
-        {/* ─── Header ────────────────────────────────────────────────────────── */}
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-          <div>
-            <h1 className="text-2xl font-display text-[#0A2472]">My Profile</h1>
-            <p className="text-sm text-slate-500">View and manage your personal information</p>
+        {/* ─── Header & Action Buttons ────────────────────────────────────────── */}
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 sm:gap-4 bg-white sm:bg-transparent p-4 sm:p-0 rounded-2xl sm:rounded-none border sm:border-0 border-slate-200/80 shadow-sm sm:shadow-none">
+          <div className="min-w-0">
+            <h1 className="text-xl sm:text-2xl font-bold font-display text-[#0A2472] tracking-tight">
+              My Profile
+            </h1>
+            <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
+              View and manage your student records
+            </p>
           </div>
-          <div className="flex items-center gap-3">
+
+          <div className="flex items-center gap-2 pt-2 sm:pt-0 border-t sm:border-t-0 border-slate-100">
             {isEditing ? (
-              <>
+              <div className="flex items-center gap-2 w-full sm:w-auto">
                 <Button
+                  type="button"
                   variant="outline"
+                  size="sm"
                   onClick={() => {
                     setIsEditing(false)
                     setFormData(profile || {})
                   }}
                   disabled={saving}
+                  className="flex-1 sm:flex-none h-9 text-xs sm:text-sm border-slate-300 hover:bg-slate-100"
                 >
                   Cancel
                 </Button>
                 <Button
+                  type="button"
+                  size="sm"
                   onClick={handleSave}
                   disabled={saving}
-                  className="bg-emerald-600 hover:bg-emerald-700"
+                  className="flex-1 sm:flex-none h-9 text-xs sm:text-sm bg-emerald-600 hover:bg-emerald-700 text-white font-medium shadow-sm"
                 >
                   {saving ? (
                     <>
-                      <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                      <Loader2 className="w-3.5 h-3.5 mr-1.5 animate-spin" />
                       Saving...
                     </>
                   ) : (
                     <>
-                      <Save className="w-4 h-4 mr-2" />
+                      <Save className="w-3.5 h-3.5 mr-1.5" />
                       Save Changes
                     </>
                   )}
                 </Button>
-              </>
+              </div>
             ) : (
               <Button
+                type="button"
+                size="sm"
                 onClick={() => setIsEditing(true)}
-                className="bg-[#0A2472] hover:bg-[#1A3A8A]"
+                className="w-full sm:w-auto h-9 text-xs sm:text-sm bg-[#0A2472] hover:bg-[#1A3A8A] text-white font-medium shadow-sm"
               >
-                <Edit2 className="w-4 h-4 mr-2" />
+                <Edit2 className="w-3.5 h-3.5 mr-1.5" />
                 Edit Profile
               </Button>
             )}
           </div>
         </div>
 
-        {/* ─── Profile Card ──────────────────────────────────────────────────── */}
-        <Card className="border-0 shadow-soft overflow-hidden">
-          <div 
-            className="relative h-24 bg-gradient-to-r"
-            style={{ background: `linear-gradient(135deg, ${roleColors.primary}, ${roleColors.dark})` }}
-          >
-            <div className="absolute -bottom-12 left-6">
-              <div className="relative">
-                <Avatar className="w-24 h-24 border-4 border-white shadow-xl">
-                  <AvatarImage src={photoUrl} />
-                  <AvatarFallback 
-                    className="text-3xl font-bold text-white"
-                    style={{ backgroundColor: roleColors.primary }}
-                  >
-                    {initials}
-                  </AvatarFallback>
-                </Avatar>
-                
-                {/* ─── Upload Button ────────────────────────────────────────── */}
-                <div className="absolute bottom-0 right-0 flex gap-1">
-                  {photoUrl && (
-                    <button
-                      onClick={handleRemovePhoto}
-                      className="p-1.5 bg-red-500 rounded-full shadow-md hover:bg-red-600 transition-colors"
-                      title="Remove photo"
-                    >
-                      <X className="w-3 h-3 text-white" />
-                    </button>
-                  )}
-                  <button
-                    onClick={() => fileInputRef.current?.click()}
-                    disabled={isUploading}
-                    className="p-1.5 bg-white rounded-full shadow-md hover:bg-slate-50 transition-colors disabled:opacity-50"
-                    title="Upload photo"
-                  >
-                    {isUploading ? (
-                      <Loader2 className="w-3.5 h-3.5 text-slate-600 animate-spin" />
-                    ) : (
-                      <Camera className="w-3.5 h-3.5 text-slate-600" />
-                    )}
-                  </button>
-                  <input
-                    ref={fileInputRef}
-                    type="file"
-                    accept="image/*"
-                    onChange={handlePhotoUpload}
-                    className="hidden"
-                  />
-                </div>
-              </div>
-            </div>
+        {/* ─── Profile Hero Banner & Avatar Card ─────────────────────────────── */}
+        <Card className="border-0 shadow-sm sm:shadow-md overflow-hidden bg-white rounded-2xl">
+          {/* Banner Graphic */}
+          <div className="relative h-24 sm:h-32 bg-gradient-to-r from-emerald-600 via-teal-600 to-emerald-800">
+            <div className="absolute inset-0 opacity-15 bg-[radial-gradient(#fff_1px,transparent_1px)] [background-size:16px_16px]" />
           </div>
 
-          <CardContent className="pt-16 pb-6 px-6">
-            <div className="flex flex-col md:flex-row md:items-start md:justify-between gap-4">
-              <div>
-                <h2 className="text-xl font-display text-[#0A2472]">{fullName}</h2>
-                <div className="flex items-center gap-2 mt-1">
-                  <Badge 
-                    className="text-xs"
-                    style={{ backgroundColor: roleColors.light, color: roleColors.primary }}
-                  >
-                    {profile?.class || 'Not Assigned'}
-                    {profile?.class_arm ? ` - ${profile.class_arm}` : ''}
-                  </Badge>
-                  <Badge variant="outline" className="text-xs">
-                    {profile?.vin_id}
-                  </Badge>
+          <CardContent className="px-4 sm:px-6 pb-6 pt-0">
+            {/* Avatar & Identifiers Layout (In-Flow to avoid Mobile Overlap) */}
+            <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4 -mt-12 sm:-mt-14 mb-4">
+              <div className="flex flex-col sm:flex-row items-center sm:items-end gap-3.5 text-center sm:text-left">
+                {/* Avatar with Camera Button */}
+                <div className="relative shrink-0">
+                  <Avatar className="w-24 h-24 sm:w-28 sm:h-28 border-4 border-white shadow-lg bg-emerald-600">
+                    <AvatarImage src={photoUrl || undefined} alt={fullName} className="object-cover" />
+                    <AvatarFallback className="text-2xl sm:text-3xl font-bold text-white bg-emerald-600">
+                      {initials}
+                    </AvatarFallback>
+                  </Avatar>
+
+                  {/* Photo Actions Button Cluster */}
+                  <div className="absolute bottom-0 right-0 flex items-center gap-1 bg-white p-0.5 rounded-full shadow-md border border-slate-100">
+                    {photoUrl && (
+                      <button
+                        type="button"
+                        onClick={handleRemovePhoto}
+                        className="p-1.5 bg-rose-50 text-rose-600 rounded-full hover:bg-rose-100 transition-colors"
+                        title="Remove photo"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => fileInputRef.current?.click()}
+                      disabled={isUploading}
+                      className="p-1.5 bg-slate-900 text-white rounded-full hover:bg-slate-800 transition-colors disabled:opacity-50"
+                      title="Upload photo"
+                    >
+                      {isUploading ? (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      ) : (
+                        <Camera className="w-3.5 h-3.5" />
+                      )}
+                    </button>
+                    <input
+                      ref={fileInputRef}
+                      type="file"
+                      accept="image/*"
+                      onChange={handlePhotoUpload}
+                      className="hidden"
+                    />
+                  </div>
                 </div>
-                <p className="text-sm text-slate-500 mt-2">{profile?.email}</p>
+
+                {/* Primary Student Name & Basic Badges */}
+                <div className="min-w-0 space-y-1">
+                  <h2 className="text-lg sm:text-2xl font-bold text-slate-900 font-display truncate">
+                    {fullName}
+                  </h2>
+                  <div className="flex flex-wrap items-center justify-center sm:justify-start gap-1.5">
+                    <Badge className="bg-emerald-50 text-emerald-700 border border-emerald-200/80 text-[11px] font-medium px-2 py-0.5">
+                      {profile?.class || 'No Class Assigned'}
+                    </Badge>
+                    {profile?.vin_id && (
+                      <Badge variant="outline" className="text-[11px] font-mono border-slate-200 text-slate-700 px-2 py-0.5">
+                        {profile.vin_id}
+                      </Badge>
+                    )}
+                  </div>
+                </div>
               </div>
-              <div className="flex items-center gap-2">
-                <Badge className="bg-emerald-100 text-emerald-700 border-0">
-                  <UserCheck className="w-3 h-3 mr-1" />
-                  Active
+
+              {/* Status Badges */}
+              <div className="flex items-center justify-center sm:justify-end gap-2 pt-2 sm:pt-0">
+                <Badge className="bg-emerald-100/80 text-emerald-800 border-0 text-xs px-2.5 py-1">
+                  <UserCheck className="w-3.5 h-3.5 mr-1" />
+                  Active Student
                 </Badge>
-                <Badge variant="outline" className="text-xs">
+                <Badge variant="outline" className="text-xs text-slate-600 border-slate-200 px-2.5 py-1">
                   Joined {profile?.admission_year || new Date().getFullYear()}
                 </Badge>
               </div>
@@ -425,267 +419,274 @@ export default function PupilProfilePage() {
           </CardContent>
         </Card>
 
-        {/* ─── Quick Stats ────────────────────────────────────────────────────── */}
-        <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
-          <Card className="border-0 shadow-soft">
-            <CardContent className="p-4">
-              <div className="flex items-center gap-3">
-                <div className="p-2 rounded-lg bg-emerald-50">
-                  <GraduationCap className="w-4 h-4 text-emerald-600" />
-                </div>
-                <div>
-                  <p className="text-lg font-bold">{profile?.class || 'N/A'}</p>
-                  <p className="text-xs text-slate-500">Class</p>
-                </div>
+        {/* ─── Quick Stats Grid ──────────────────────────────────────────────── */}
+        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 sm:gap-4">
+          <Card className="border border-slate-200/80 shadow-none bg-white rounded-xl">
+            <CardContent className="p-3.5 sm:p-4 flex items-center gap-3">
+              <div className="p-2 sm:p-2.5 rounded-lg bg-emerald-50 text-emerald-600 shrink-0">
+                <GraduationCap className="w-4 h-4 sm:w-5 sm:h-5" />
+              </div>
+              <div className="min-w-0">
+                <p className="text-xs text-slate-500 font-medium truncate">Current Class</p>
+                <p className="text-sm sm:text-base font-bold text-slate-900 truncate">
+                  {profile?.class || 'N/A'}
+                </p>
               </div>
             </CardContent>
           </Card>
-          <Card className="border-0 shadow-soft">
-            <CardContent className="p-4">
-              <div className="flex items-center gap-3">
-                <div className="p-2 rounded-lg bg-violet-50">
-                  <IdCard className="w-4 h-4 text-violet-600" />
-                </div>
-                <div>
-                  <p className="text-lg font-bold font-mono">{profile?.vin_id || 'N/A'}</p>
-                  <p className="text-xs text-slate-500">VIN ID</p>
-                </div>
+
+          <Card className="border border-slate-200/80 shadow-none bg-white rounded-xl">
+            <CardContent className="p-3.5 sm:p-4 flex items-center gap-3">
+              <div className="p-2 sm:p-2.5 rounded-lg bg-indigo-50 text-indigo-600 shrink-0">
+                <IdCard className="w-4 h-4 sm:w-5 sm:h-5" />
+              </div>
+              <div className="min-w-0">
+                <p className="text-xs text-slate-500 font-medium truncate">VIN ID</p>
+                <p className="text-sm sm:text-base font-bold font-mono text-slate-900 truncate">
+                  {profile?.vin_id || 'N/A'}
+                </p>
               </div>
             </CardContent>
           </Card>
-          <Card className="border-0 shadow-soft">
-            <CardContent className="p-4">
-              <div className="flex items-center gap-3">
-                <div className="p-2 rounded-lg bg-amber-50">
-                  <Award className="w-4 h-4 text-amber-600" />
-                </div>
-                <div>
-                  <p className="text-lg font-bold">{profile?.admission_year || 'N/A'}</p>
-                  <p className="text-xs text-slate-500">Admission Year</p>
-                </div>
+
+          <Card className="col-span-2 sm:col-span-1 border border-slate-200/80 shadow-none bg-white rounded-xl">
+            <CardContent className="p-3.5 sm:p-4 flex items-center gap-3">
+              <div className="p-2 sm:p-2.5 rounded-lg bg-amber-50 text-amber-600 shrink-0">
+                <Award className="w-4 h-4 sm:w-5 sm:h-5" />
+              </div>
+              <div className="min-w-0">
+                <p className="text-xs text-slate-500 font-medium truncate">Admission Year</p>
+                <p className="text-sm sm:text-base font-bold text-slate-900 truncate">
+                  {profile?.admission_year || 'N/A'}
+                </p>
               </div>
             </CardContent>
           </Card>
         </div>
 
         {/* ─── Personal Information ──────────────────────────────────────────── */}
-        <Card className="border-0 shadow-soft">
-          <CardHeader>
-            <CardTitle className="text-lg font-display text-[#0A2472] flex items-center gap-2">
-              <User className="w-5 h-5" />
+        <Card className="border border-slate-200/80 shadow-none sm:shadow-sm bg-white rounded-2xl">
+          <CardHeader className="p-4 sm:p-6 pb-2 sm:pb-3 border-b border-slate-100">
+            <CardTitle className="text-base sm:text-lg font-bold font-display text-[#0A2472] flex items-center gap-2">
+              <User className="w-4 h-4 text-emerald-600 shrink-0" />
               Personal Information
             </CardTitle>
           </CardHeader>
-          <CardContent className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            <div className="space-y-4">
-              <div>
-                <Label className="text-xs text-slate-500">Full Name</Label>
-                {isEditing ? (
-                  <Input
-                    value={formData.full_name || ''}
-                    onChange={(e) => setFormData({ ...formData, full_name: e.target.value })}
-                    className="mt-1"
-                  />
-                ) : (
-                  <p className="text-sm font-medium text-slate-800 mt-1">{profile?.full_name || '-'}</p>
-                )}
-              </div>
+          <CardContent className="p-4 sm:p-6 grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-6">
+            <div className="min-w-0">
+              <Label className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Full Name</Label>
+              {isEditing ? (
+                <Input
+                  value={formData.full_name || ''}
+                  onChange={(e) => setFormData({ ...formData, full_name: e.target.value })}
+                  className="mt-1 h-10 text-base sm:text-sm"
+                  placeholder="Enter full name"
+                />
+              ) : (
+                <p className="text-sm font-medium text-slate-900 mt-1 truncate">{profile?.full_name || '-'}</p>
+              )}
+            </div>
 
-              <div>
-                <Label className="text-xs text-slate-500">Display Name</Label>
-                {isEditing ? (
-                  <Input
-                    value={formData.display_name || ''}
-                    onChange={(e) => setFormData({ ...formData, display_name: e.target.value })}
-                    className="mt-1"
-                  />
-                ) : (
-                  <p className="text-sm font-medium text-slate-800 mt-1">{profile?.display_name || '-'}</p>
-                )}
-              </div>
+            <div className="min-w-0">
+              <Label className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Display Name</Label>
+              {isEditing ? (
+                <Input
+                  value={formData.display_name || ''}
+                  onChange={(e) => setFormData({ ...formData, display_name: e.target.value })}
+                  className="mt-1 h-10 text-base sm:text-sm"
+                  placeholder="Enter display name"
+                />
+              ) : (
+                <p className="text-sm font-medium text-slate-900 mt-1 truncate">{profile?.display_name || '-'}</p>
+              )}
+            </div>
 
-              <div>
-                <Label className="text-xs text-slate-500">Email</Label>
-                <p className="text-sm font-medium text-slate-800 mt-1 flex items-center gap-2">
-                  <Mail className="w-4 h-4 text-slate-400" />
-                  {profile?.email || '-'}
-                </p>
-              </div>
-
-              <div>
-                <Label className="text-xs text-slate-500">Phone</Label>
-                {isEditing ? (
-                  <Input
-                    value={formData.phone || ''}
-                    onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
-                    className="mt-1"
-                    placeholder="Enter phone number"
-                  />
-                ) : (
-                  <p className="text-sm font-medium text-slate-800 mt-1 flex items-center gap-2">
-                    <Phone className="w-4 h-4 text-slate-400" />
-                    {profile?.phone || 'Not provided'}
-                  </p>
-                )}
+            <div className="min-w-0">
+              <Label className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Email Address</Label>
+              <div className="flex items-center gap-2 mt-1">
+                <Mail className="w-4 h-4 text-slate-400 shrink-0" />
+                <p className="text-sm font-medium text-slate-900 break-all">{profile?.email || '-'}</p>
               </div>
             </div>
 
-            <div className="space-y-4">
-              <div>
-                <Label className="text-xs text-slate-500">Date of Birth</Label>
-                {isEditing ? (
-                  <Input
-                    type="date"
-                    value={formData.date_of_birth || ''}
-                    onChange={(e) => setFormData({ ...formData, date_of_birth: e.target.value })}
-                    className="mt-1"
-                  />
-                ) : (
-                  <p className="text-sm font-medium text-slate-800 mt-1 flex items-center gap-2">
-                    <Calendar className="w-4 h-4 text-slate-400" />
+            <div className="min-w-0">
+              <Label className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Phone</Label>
+              {isEditing ? (
+                <Input
+                  value={formData.phone || ''}
+                  onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
+                  className="mt-1 h-10 text-base sm:text-sm"
+                  placeholder="e.g. +234..."
+                />
+              ) : (
+                <div className="flex items-center gap-2 mt-1">
+                  <Phone className="w-4 h-4 text-slate-400 shrink-0" />
+                  <p className="text-sm font-medium text-slate-900">{profile?.phone || 'Not provided'}</p>
+                </div>
+              )}
+            </div>
+
+            <div className="min-w-0">
+              <Label className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Date of Birth</Label>
+              {isEditing ? (
+                <Input
+                  type="date"
+                  value={formData.date_of_birth || ''}
+                  onChange={(e) => setFormData({ ...formData, date_of_birth: e.target.value })}
+                  className="mt-1 h-10 text-base sm:text-sm"
+                />
+              ) : (
+                <div className="flex items-center gap-2 mt-1">
+                  <Calendar className="w-4 h-4 text-slate-400 shrink-0" />
+                  <p className="text-sm font-medium text-slate-900">
                     {profile?.date_of_birth ? new Date(profile.date_of_birth).toLocaleDateString() : 'Not provided'}
                   </p>
-                )}
-              </div>
+                </div>
+              )}
+            </div>
 
-              <div>
-                <Label className="text-xs text-slate-500">Gender</Label>
-                {isEditing ? (
-                  <select
-                    value={formData.gender || ''}
-                    onChange={(e) => setFormData({ ...formData, gender: e.target.value })}
-                    className="w-full mt-1 px-3 py-2 rounded-lg border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500 text-sm"
-                  >
-                    <option value="">Select gender</option>
-                    <option value="male">Male</option>
-                    <option value="female">Female</option>
-                  </select>
-                ) : (
-                  <p className="text-sm font-medium text-slate-800 mt-1 capitalize">{profile?.gender || 'Not provided'}</p>
-                )}
-              </div>
+            <div className="min-w-0">
+              <Label className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Gender</Label>
+              {isEditing ? (
+                <select
+                  value={formData.gender || ''}
+                  onChange={(e) => setFormData({ ...formData, gender: e.target.value })}
+                  className="w-full mt-1 h-10 px-3 rounded-md border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500 text-base sm:text-sm"
+                >
+                  <option value="">Select gender</option>
+                  <option value="male">Male</option>
+                  <option value="female">Female</option>
+                </select>
+              ) : (
+                <p className="text-sm font-medium text-slate-900 mt-1 capitalize">{profile?.gender || 'Not provided'}</p>
+              )}
+            </div>
 
-              <div>
-                <Label className="text-xs text-slate-500">Address</Label>
-                {isEditing ? (
-                  <Input
-                    value={formData.address || ''}
-                    onChange={(e) => setFormData({ ...formData, address: e.target.value })}
-                    className="mt-1"
-                    placeholder="Enter address"
-                  />
-                ) : (
-                  <p className="text-sm font-medium text-slate-800 mt-1 flex items-center gap-2">
-                    <MapPin className="w-4 h-4 text-slate-400" />
-                    {profile?.address || 'Not provided'}
-                  </p>
-                )}
-              </div>
+            <div className="min-w-0 sm:col-span-2">
+              <Label className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Residential Address</Label>
+              {isEditing ? (
+                <Input
+                  value={formData.address || ''}
+                  onChange={(e) => setFormData({ ...formData, address: e.target.value })}
+                  className="mt-1 h-10 text-base sm:text-sm"
+                  placeholder="Enter residential address"
+                />
+              ) : (
+                <div className="flex items-start gap-2 mt-1">
+                  <MapPin className="w-4 h-4 text-slate-400 shrink-0 mt-0.5" />
+                  <p className="text-sm font-medium text-slate-900 break-words">{profile?.address || 'Not provided'}</p>
+                </div>
+              )}
             </div>
           </CardContent>
         </Card>
 
         {/* ─── School Information ────────────────────────────────────────────── */}
-        <Card className="border-0 shadow-soft">
-          <CardHeader>
-            <CardTitle className="text-lg font-display text-[#0A2472] flex items-center gap-2">
-              <School className="w-5 h-5" />
-              School Information
+        <Card className="border border-slate-200/80 shadow-none sm:shadow-sm bg-white rounded-2xl">
+          <CardHeader className="p-4 sm:p-6 pb-2 sm:pb-3 border-b border-slate-100">
+            <CardTitle className="text-base sm:text-lg font-bold font-display text-[#0A2472] flex items-center gap-2">
+              <School className="w-4 h-4 text-emerald-600 shrink-0" />
+              Official School Details
             </CardTitle>
           </CardHeader>
-          <CardContent className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            <div>
-              <Label className="text-xs text-slate-500">VIN ID</Label>
-              <p className="text-sm font-medium text-slate-800 mt-1 flex items-center gap-2 font-mono">
-                <IdCard className="w-4 h-4 text-slate-400" />
-                {profile?.vin_id || '-'}
-              </p>
+          <CardContent className="p-4 sm:p-6 grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-6">
+            <div className="min-w-0">
+              <Label className="text-xs font-semibold text-slate-500 uppercase tracking-wider">VIN ID</Label>
+              <div className="flex items-center gap-2 mt-1">
+                <IdCard className="w-4 h-4 text-slate-400 shrink-0" />
+                <p className="text-sm font-mono font-medium text-slate-900">{profile?.vin_id || '-'}</p>
+              </div>
             </div>
 
-            <div>
-              <Label className="text-xs text-slate-500">Admission Number</Label>
-              <p className="text-sm font-medium text-slate-800 mt-1 flex items-center gap-2">
-                <School className="w-4 h-4 text-slate-400" />
-                {profile?.admission_number || 'Not assigned'}
-              </p>
+            <div className="min-w-0">
+              <Label className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Admission Number</Label>
+              <div className="flex items-center gap-2 mt-1">
+                <School className="w-4 h-4 text-slate-400 shrink-0" />
+                <p className="text-sm font-medium text-slate-900">{profile?.admission_number || 'Not assigned'}</p>
+              </div>
             </div>
 
-            <div>
-              <Label className="text-xs text-slate-500">Class</Label>
-              <p className="text-sm font-medium text-slate-800 mt-1 flex items-center gap-2">
-                <GraduationCap className="w-4 h-4 text-slate-400" />
-                {profile?.class || 'Not assigned'}
-                {profile?.class_arm ? ` - ${profile.class_arm}` : ''}
-              </p>
+            <div className="min-w-0">
+              <Label className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Registered Class</Label>
+              <div className="flex items-center gap-2 mt-1">
+                <GraduationCap className="w-4 h-4 text-slate-400 shrink-0" />
+                <p className="text-sm font-medium text-slate-900">{profile?.class || 'Not assigned'}</p>
+              </div>
             </div>
 
-            <div>
-              <Label className="text-xs text-slate-500">Admission Year</Label>
-              <p className="text-sm font-medium text-slate-800 mt-1 flex items-center gap-2">
-                <Calendar className="w-4 h-4 text-slate-400" />
-                {profile?.admission_year || 'Not assigned'}
-              </p>
+            <div className="min-w-0">
+              <Label className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Admission Year</Label>
+              <div className="flex items-center gap-2 mt-1">
+                <Calendar className="w-4 h-4 text-slate-400 shrink-0" />
+                <p className="text-sm font-medium text-slate-900">{profile?.admission_year || 'Not assigned'}</p>
+              </div>
             </div>
           </CardContent>
         </Card>
 
         {/* ─── Guardian Information ──────────────────────────────────────────── */}
-        <Card className="border-0 shadow-soft">
-          <CardHeader>
-            <CardTitle className="text-lg font-display text-[#0A2472] flex items-center gap-2">
-              <User className="w-5 h-5" />
-              Guardian Information
+        <Card className="border border-slate-200/80 shadow-none sm:shadow-sm bg-white rounded-2xl">
+          <CardHeader className="p-4 sm:p-6 pb-2 sm:pb-3 border-b border-slate-100">
+            <CardTitle className="text-base sm:text-lg font-bold font-display text-[#0A2472] flex items-center gap-2">
+              <User className="w-4 h-4 text-emerald-600 shrink-0" />
+              Guardian & Emergency Contact
             </CardTitle>
           </CardHeader>
-          <CardContent className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            <div>
-              <Label className="text-xs text-slate-500">Guardian Name</Label>
+          <CardContent className="p-4 sm:p-6 grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-6">
+            <div className="min-w-0">
+              <Label className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Guardian Name</Label>
               {isEditing ? (
                 <Input
                   value={formData.guardian_name || ''}
                   onChange={(e) => setFormData({ ...formData, guardian_name: e.target.value })}
-                  className="mt-1"
+                  className="mt-1 h-10 text-base sm:text-sm"
                   placeholder="Enter guardian name"
                 />
               ) : (
-                <p className="text-sm font-medium text-slate-800 mt-1">{profile?.guardian_name || 'Not provided'}</p>
+                <p className="text-sm font-medium text-slate-900 mt-1 truncate">{profile?.guardian_name || 'Not provided'}</p>
               )}
             </div>
 
-            <div>
-              <Label className="text-xs text-slate-500">Guardian Phone</Label>
+            <div className="min-w-0">
+              <Label className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Guardian Phone</Label>
               {isEditing ? (
                 <Input
                   value={formData.guardian_phone || ''}
                   onChange={(e) => setFormData({ ...formData, guardian_phone: e.target.value })}
-                  className="mt-1"
-                  placeholder="Enter guardian phone"
+                  className="mt-1 h-10 text-base sm:text-sm"
+                  placeholder="e.g. +234..."
                 />
               ) : (
-                <p className="text-sm font-medium text-slate-800 mt-1">{profile?.guardian_phone || 'Not provided'}</p>
+                <div className="flex items-center gap-2 mt-1">
+                  <Phone className="w-4 h-4 text-slate-400 shrink-0" />
+                  <p className="text-sm font-medium text-slate-900">{profile?.guardian_phone || 'Not provided'}</p>
+                </div>
               )}
             </div>
 
-            <div className="md:col-span-2">
-              <Label className="text-xs text-slate-500">Guardian Email</Label>
+            <div className="min-w-0 sm:col-span-2">
+              <Label className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Guardian Email</Label>
               {isEditing ? (
                 <Input
                   type="email"
                   value={formData.guardian_email || ''}
                   onChange={(e) => setFormData({ ...formData, guardian_email: e.target.value })}
-                  className="mt-1"
+                  className="mt-1 h-10 text-base sm:text-sm"
                   placeholder="Enter guardian email"
                 />
               ) : (
-                <p className="text-sm font-medium text-slate-800 mt-1">{profile?.guardian_email || 'Not provided'}</p>
+                <div className="flex items-center gap-2 mt-1">
+                  <Mail className="w-4 h-4 text-slate-400 shrink-0" />
+                  <p className="text-sm font-medium text-slate-900 break-all">{profile?.guardian_email || 'Not provided'}</p>
+                </div>
               )}
             </div>
           </CardContent>
         </Card>
 
         {/* ─── Footer ────────────────────────────────────────────────────────── */}
-        <div className="text-center text-xs text-slate-400 pt-4 mt-6 border-t border-slate-200/50">
-          <p>Vincollins Schools Pupil • Profile</p>
+        <div className="text-center text-xs text-slate-400 pt-4 border-t border-slate-200/60">
+          <p className="font-medium text-slate-500">Vincollins Schools • Student Profile</p>
           <p className="mt-1">&copy; {new Date().getFullYear()} Vincollins Schools. All rights reserved.</p>
         </div>
 
