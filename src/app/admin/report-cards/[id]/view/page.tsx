@@ -15,7 +15,7 @@ import {
   Loader2, Printer, Download, ArrowLeft, TrendingUp, TrendingDown,
   School, Mail, Phone, User, FileX, FileText, Edit3,
   RotateCcw, Award, Star, MapPin, CalendarDays,
-  ClipboardCheck, Wand2, Sparkles
+  ClipboardCheck, Wand2, Sparkles, Check, X
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
@@ -380,7 +380,7 @@ function StarRating({ rating, max = 5 }: { rating: number; max?: number }) {
         <Star
           key={i}
           className={cn(
-            'h-2.5 w-2.5 print:h-[9px] print:w-[9px]',
+            'h-2 w-2 xs:h-2.5 xs:w-2.5 print:h-[9px] print:w-[9px]',
             i < rating ? 'fill-amber-400 text-amber-500' : 'fill-slate-200 text-slate-200'
           )}
         />
@@ -408,7 +408,6 @@ const resolveClassTeacherName = async (
   studentProfile: any,
   rawScores: any[]
 ): Promise<string> => {
-  // 1. Direct fields from the report card
   const directCardTeacher =
     matchedCard?.class_teacher_name ||
     matchedCard?.teacher_name ||
@@ -419,7 +418,6 @@ const resolveClassTeacherName = async (
     return directCardTeacher.trim()
   }
 
-  // 2. Direct field from student profile
   const directProfileTeacher =
     studentProfile?.class_teacher_name ||
     studentProfile?.teacher_name ||
@@ -428,7 +426,6 @@ const resolveClassTeacherName = async (
     return directProfileTeacher.trim()
   }
 
-  // 3. Direct field from scores payload
   if (Array.isArray(rawScores) && rawScores.length > 0) {
     for (const sc of rawScores) {
       if (sc?.teacher_name && typeof sc.teacher_name === 'string' && sc.teacher_name.trim()) {
@@ -438,7 +435,6 @@ const resolveClassTeacherName = async (
   }
 
   const cls = (rawClassName || matchedCard?.class || matchedCard?.class_name || studentProfile?.class || '').trim()
-
   const getAliases = (name: string): string[] => {
     if (!name) return []
     const lower = name.toLowerCase().trim()
@@ -467,7 +463,6 @@ const resolveClassTeacherName = async (
 
   const classAliases = getAliases(cls)
 
-  // 4. Query teacher_classes
   try {
     const { data: tcRows } = await supabase.from('teacher_classes').select('*')
     if (tcRows && tcRows.length > 0) {
@@ -494,7 +489,6 @@ const resolveClassTeacherName = async (
     console.warn('teacher_classes lookup error:', err)
   }
 
-  // 5. Query classes table
   try {
     const { data: classRows } = await supabase.from('classes').select('*')
     if (classRows && classRows.length > 0) {
@@ -524,7 +518,6 @@ const resolveClassTeacherName = async (
     console.warn('classes lookup error:', err)
   }
 
-  // 6. Query profiles table for assigned teachers
   try {
     const { data: teachers } = await supabase
       .from('profiles')
@@ -545,7 +538,6 @@ const resolveClassTeacherName = async (
     console.warn('profiles teacher lookup error:', err)
   }
 
-  // 7. Fallback to creator profile
   const creatorId = matchedCard?.teacher_id || matchedCard?.generated_by || matchedCard?.created_by || matchedCard?.uploaded_by
   if (creatorId) {
     try {
@@ -595,7 +587,7 @@ const interpolateComment = (
 }
 
 // ═══════════════════════════════════════════════════════════════════════════════
-// MAIN COMPONENT
+// MAIN COMPONENT (MOBILE-FIRST & A4 PRINT READY)
 // ═══════════════════════════════════════════════════════════════════════════════
 export default function ReportCardViewPage() {
   const router = useRouter()
@@ -730,7 +722,6 @@ export default function ReportCardViewPage() {
     const objective = isFemale ? 'her' : 'him'
     const fmtAvg = avg.toFixed(1)
 
-    // 1. Try calling the dedicated evaluation API route
     try {
       const res = await fetch('/api/generate-comments', {
         method: 'POST',
@@ -746,7 +737,6 @@ export default function ReportCardViewPage() {
           weakestScore: weakSub?.total,
         }),
       })
-
       if (res.ok) {
         const data = await res.json()
         if (data.teacherComment && data.principalComment) {
@@ -760,14 +750,11 @@ export default function ReportCardViewPage() {
       console.warn('API generate-comments route unreachable, using local 11-tier fallback:', err)
     }
 
-    // 2. Strict 11-Tier Local Fallback
     const tier = get11TierBand(avg)
     const tPool = TEACHER_COMMENT_BANK[tier] || TEACHER_COMMENT_BANK.good
     const pPool = PRINCIPAL_COMMENT_BANK[tier] || PRINCIPAL_COMMENT_BANK.good
-
     const tRaw = tPool[Math.floor(Math.random() * tPool.length)]
     const pRaw = pPool[Math.floor(Math.random() * pPool.length)]
-
     const interpData = { name: firstName, avg: fmtAvg, pronoun, possessive, objective }
     return {
       teacherComment: interpolateComment(tRaw, interpData),
@@ -790,7 +777,6 @@ export default function ReportCardViewPage() {
       updatePayload.teacher_comments = tComment
     }
     if (Object.keys(updatePayload).length === 0) return
-
     try {
       const { error } = await supabase
         .from('report_cards')
@@ -831,7 +817,7 @@ export default function ReportCardViewPage() {
       setTempTeacherComment(comments.teacherComment)
       setPrincipalComment(comments.principalComment)
       setTempPrincipalComment(comments.principalComment)
-      toast.success('Appraisal remarks evaluated and updated successfully!', {
+      toast.success('Appraisal remarks evaluated successfully!', {
         description: `Aligned with exact ${averageScore.toFixed(1)}% continuous assessment average.`
       })
     } catch (err) {
@@ -879,7 +865,7 @@ export default function ReportCardViewPage() {
       if (rc.student_id) {
         const { data: studentData } = await supabase
           .from('profiles')
-          .select('*')
+          .select('id, full_name, display_name, admission_number, class, photo_url, gender')
           .eq('id', rc.student_id)
           .maybeSingle()
         if (studentData) {
@@ -903,12 +889,10 @@ export default function ReportCardViewPage() {
         scoresData = rc.subjects || (rc as any).subjects_data || []
       }
 
-      // Resolve Class Teacher Name
       const targetClass = rc.class || currentStudent?.class || ''
       const teacherName = await resolveClassTeacherName(targetClass, rc, currentStudent, scoresData)
       setClassTeacher(teacherName)
 
-      // Normalize & Sort Scores
       const rawScores: SubjectScore[] = scoresData.map((s: any) => {
         const ca = Number(s.ca_score ?? s.ca ?? 0)
         const exam = Number(s.exam_score ?? s.exam ?? 0)
@@ -933,12 +917,10 @@ export default function ReportCardViewPage() {
       setAverageScore(avg)
       setOverallRemark(getRemark(avg))
 
-      // Auto-generate missing comments if empty
       if (!existingPrincipal.trim() || !existingTeacher.trim()) {
         const studentName = rc.student_name || currentStudent?.display_name || currentStudent?.full_name || 'Student'
         const bestSub = sortedSubjects.length > 0 ? sortedSubjects.reduce((a, b) => a.total > b.total ? a : b) : null
         const weakSub = sortedSubjects.length > 0 ? sortedSubjects.reduce((a, b) => a.total < b.total ? a : b) : null
-
         generateCommentsForStudent(
           studentName,
           avg,
@@ -949,12 +931,10 @@ export default function ReportCardViewPage() {
         ).then((generated) => {
           const finalT = existingTeacher.trim() ? existingTeacher : generated.teacherComment
           const finalP = existingPrincipal.trim() ? existingPrincipal : generated.principalComment
-
           setTeacherComment(finalT)
           setTempTeacherComment(finalT)
           setPrincipalComment(finalP)
           setTempPrincipalComment(finalP)
-
           persistCommentsToDb(finalP, finalT)
         }).catch((e) => console.warn('Silent auto-remark evaluation error:', e))
       }
@@ -999,10 +979,10 @@ export default function ReportCardViewPage() {
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center min-h-[60vh] p-4">
+      <div className="flex items-center justify-center min-h-[60vh] p-4 w-full">
         <div className="flex flex-col items-center gap-3">
           <Loader2 className="h-8 w-8 animate-spin text-blue-600" />
-          <p className="text-sm text-gray-500 font-medium">Preparing report card…</p>
+          <p className="text-sm text-slate-600 font-medium">Preparing terminal report card…</p>
         </div>
       </div>
     )
@@ -1010,10 +990,17 @@ export default function ReportCardViewPage() {
 
   if (!reportCard) {
     return (
-      <div className="flex flex-col items-center justify-center gap-4 min-h-[60vh] p-4">
-        <FileX className="h-10 w-10 text-red-600" />
-        <p className="text-red-600 font-medium text-sm text-center">Report card not found.</p>
-        <Button onClick={() => router.back()} size="sm">Go Back</Button>
+      <div className="flex flex-col items-center justify-center gap-4 min-h-[60vh] p-4 w-full max-w-md mx-auto text-center">
+        <div className="w-14 h-14 rounded-full bg-red-50 flex items-center justify-center text-red-600">
+          <FileX className="h-8 w-8" />
+        </div>
+        <div>
+          <h2 className="text-base font-bold text-slate-900">Report Card Unavailable</h2>
+          <p className="text-slate-500 font-medium text-xs mt-1">The requested assessment sheet could not be located or has been archived.</p>
+        </div>
+        <Button onClick={() => router.back()} size="sm" className="w-full sm:w-auto mt-2">
+          <ArrowLeft className="h-4 w-4 mr-1.5" /> Return to Previous View
+        </Button>
       </div>
     )
   }
@@ -1048,44 +1035,60 @@ export default function ReportCardViewPage() {
   const fullSchoolName = getFullSchoolName(school, student?.class || reportCard?.class)
 
   return (
-    <div className="w-full max-w-5xl mx-auto px-2 sm:px-4 md:px-6 py-3 sm:py-4 pb-20 print:p-0 print:max-w-none bg-slate-100 print:bg-white min-h-screen">
+    <div className="w-full max-w-full min-w-0 mx-auto px-2 xs:px-3 sm:px-4 md:px-6 py-3 sm:py-4 pb-28 sm:pb-20 print:p-0 print:max-w-none bg-slate-100 print:bg-white min-h-screen overflow-x-hidden box-border">
       
-      {/* ═══ ADMIN TOOLBAR (NO-PRINT) ═══ */}
-      <div className="no-print bg-white rounded-xl border border-gray-200 shadow-sm p-3 sm:p-4 mb-4 space-y-3">
-        <div className="flex items-center justify-between gap-2 flex-wrap">
-          <div>
-            <h1 className="text-base sm:text-lg font-bold text-gray-800 flex items-center gap-1.5">
-              <span>Continuous Assessment Terminal Report</span>
-            </h1>
-            <p className="text-xs text-gray-500 mt-0.5">
+      {/* ═══ ADMIN TOOLBAR (NO-PRINT / MOBILE-OPTIMIZED) ═══ */}
+      <div className="no-print w-full bg-white rounded-xl border border-slate-200/90 shadow-sm p-3 sm:p-4 mb-3 sm:mb-4 space-y-3">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="min-w-0">
+            <div className="flex items-center gap-2">
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => router.back()}
+                className="h-8 w-8 p-0 sm:w-auto sm:px-2.5 text-xs text-slate-600 hover:text-slate-900 shrink-0"
+              >
+                <ArrowLeft className="h-4 w-4 sm:mr-1" />
+                <span className="hidden sm:inline">Back</span>
+              </Button>
+              <h1 className="text-sm xs:text-base sm:text-lg font-bold text-slate-900 truncate">
+                Continuous Assessment Terminal Report
+              </h1>
+            </div>
+            <p className="text-[11px] sm:text-xs text-slate-500 mt-0.5 truncate pl-1 sm:pl-0">
               {fullName} &bull; {termLabel} Term &bull; {academicYear} &bull; {reportCard.class || student?.class || 'Class'}
             </p>
           </div>
-          <div className="flex items-center gap-2 flex-wrap">
-            <Button variant="ghost" size="sm" onClick={() => router.back()} className="h-8 text-xs px-2.5 gap-1">
-              <ArrowLeft className="h-3.5 w-3.5" />
-              <span>Back</span>
-            </Button>
+
+          <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap sm:flex-nowrap shrink-0">
             <Button
               variant="outline"
               size="sm"
               onClick={handleRegenerateBothComments}
               disabled={generatingComments}
-              className="h-8 text-xs gap-1.5 text-blue-700 border-blue-200 hover:bg-blue-50"
+              className="flex-1 sm:flex-initial h-8 text-[11px] sm:text-xs gap-1.5 text-blue-700 border-blue-200 hover:bg-blue-50 font-medium"
               title="Generate 11-tier evaluated comments based on exact average score"
             >
               {generatingComments ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Wand2 className="h-3.5 w-3.5" />}
-              <span>Auto-Evaluate Remarks ({fmtAvg}%)</span>
+              <span className="truncate">Auto-Evaluate ({fmtAvg}%)</span>
             </Button>
+
             {subjects.length > 0 && (
               <>
-                <Button onClick={handlePrint} className="h-8 bg-blue-700 hover:bg-blue-800 text-white text-xs px-3.5 gap-1.5 shadow-sm">
+                <Button 
+                  onClick={handlePrint} 
+                  className="flex-1 sm:flex-initial h-8 bg-blue-700 hover:bg-blue-800 text-white text-[11px] sm:text-xs px-3 sm:px-3.5 gap-1.5 shadow-sm font-semibold"
+                >
                   <Download className="h-3.5 w-3.5" />
-                  <span>Download / Save PDF</span>
+                  <span>Download / Print</span>
                 </Button>
-                <Button variant="outline" onClick={handlePrint} className="h-8 border-blue-700 text-blue-700 hover:bg-blue-50 text-xs px-3 gap-1.5 shadow-sm">
+                <Button 
+                  variant="outline" 
+                  onClick={handlePrint} 
+                  className="hidden sm:inline-flex h-8 border-blue-700 text-blue-700 hover:bg-blue-50 text-xs px-3 gap-1.5 shadow-sm"
+                >
                   <Printer className="h-3.5 w-3.5" />
-                  <span className="hidden sm:inline">Print</span>
+                  <span>Print</span>
                 </Button>
               </>
             )}
@@ -1097,12 +1100,12 @@ export default function ReportCardViewPage() {
       {/*  STANDARDIZED CONTINUOUS ASSESSMENT REPORT CARD (SINGLE PAGE) */}
       {/* ═══════════════════════════════════════════════════════════════ */}
       {subjects.length > 0 && (
-        <div ref={printRef} className="print-card font-sans">
-          <div className="bg-white w-full shadow-2xl print:shadow-none border border-slate-200 print:border-none relative overflow-hidden">
+        <div ref={printRef} className="print-card font-sans w-full max-w-full">
+          <div className="bg-white w-full shadow-lg sm:shadow-2xl print:shadow-none border border-slate-200 print:border-none relative overflow-hidden rounded-lg sm:rounded-none">
             
             {/* Double Border Accent */}
-            <div className="absolute inset-0 border-[3px] border-blue-900 pointer-events-none" style={{ zIndex: 30 }} />
-            <div className="absolute inset-[4px] border border-blue-700/40 pointer-events-none" style={{ zIndex: 30 }} />
+            <div className="absolute inset-0 border-[2px] sm:border-[3px] border-blue-900 pointer-events-none" style={{ zIndex: 30 }} />
+            <div className="absolute inset-[3px] sm:inset-[4px] border border-blue-700/40 pointer-events-none" style={{ zIndex: 30 }} />
             
             {/* Watermark Crest */}
             <div className="absolute inset-0 flex items-center justify-center pointer-events-none select-none overflow-hidden" style={{ zIndex: 1 }} aria-hidden="true">
@@ -1110,198 +1113,202 @@ export default function ReportCardViewPage() {
                 <img
                   src={school.logo_url}
                   alt=""
-                  className="w-[360px] h-[360px] object-contain"
-                  style={{ opacity: 0.05, filter: 'grayscale(30%)' }}
+                  className="w-[280px] h-[280px] sm:w-[360px] sm:h-[360px] object-contain"
+                  style={{ opacity: 0.04, filter: 'grayscale(30%)' }}
                   draggable={false}
                 />
               ) : (
-                <School className="w-[300px] h-[300px] text-blue-900" style={{ opacity: 0.04 }} />
+                <School className="w-[240px] h-[240px] sm:w-[300px] sm:h-[300px] text-blue-900" style={{ opacity: 0.03 }} />
               )}
             </div>
 
-            <div className="relative p-4 sm:p-5 print:p-3 space-y-2.5" style={{ zIndex: 2 }}>
+            <div className="relative p-2.5 xs:p-3 sm:p-5 print:p-3 space-y-2 xs:space-y-2.5" style={{ zIndex: 2 }}>
               
               {/* 1. INSTITUTION HEADER */}
-              <div className="flex items-center gap-3.5 pb-1 border-b border-blue-100">
-                <div className="shrink-0 w-16 h-16 sm:w-20 sm:h-20 print:w-16 print:h-16 border border-blue-200 rounded-lg flex items-center justify-center bg-white p-1.5 shadow-sm">
+              <div className="flex items-center gap-2 xs:gap-2.5 sm:gap-3.5 pb-1 border-b border-blue-100">
+                <div className="shrink-0 w-12 h-12 xs:w-14 xs:h-14 sm:w-20 sm:h-20 print:w-16 print:h-16 border border-blue-200 rounded-lg flex items-center justify-center bg-white p-1 sm:p-1.5 shadow-2xs">
                   {school.logo_url ? (
                     <img src={school.logo_url} alt="School Logo" className="w-full h-full object-contain" />
                   ) : (
-                    <School className="h-8 w-8 text-blue-900" />
+                    <School className="h-6 w-6 sm:h-8 sm:w-8 text-blue-900" />
                   )}
                 </div>
-                <div className="flex-1 text-center min-w-0">
-                  <h1 className="text-xl sm:text-2xl print:text-xl font-black text-blue-950 tracking-tight uppercase leading-none">
+
+                <div className="flex-1 text-center min-w-0 px-1">
+                  <h1 className="text-sm xs:text-base sm:text-2xl print:text-xl font-black text-blue-950 tracking-tight uppercase leading-tight sm:leading-none break-words">
                     {fullSchoolName}
                   </h1>
-                  <p className="text-[10px] print:text-[9px] text-slate-600 mt-1 flex items-center justify-center gap-1">
-                    <MapPin className="h-2.5 w-2.5 text-blue-700 shrink-0" />
-                    <span>{school.address}</span>
+                  <p className="text-[8px] xs:text-[9px] sm:text-[10px] print:text-[9px] text-slate-600 mt-0.5 sm:mt-1 flex items-center justify-center gap-1 line-clamp-1">
+                    <MapPin className="h-2 w-2 sm:h-2.5 sm:w-2.5 text-blue-700 shrink-0" />
+                    <span className="truncate">{school.address}</span>
                   </p>
-                  <div className="flex items-center justify-center gap-3 mt-0.5 text-[9px] print:text-[8.5px] text-slate-500 font-medium">
-                    <span className="flex items-center gap-1"><Mail className="h-2.5 w-2.5 text-blue-700" />{school.email}</span>
-                    <span className="flex items-center gap-1"><Phone className="h-2.5 w-2.5 text-blue-700" />{school.phone}</span>
+                  <div className="flex items-center justify-center gap-2 sm:gap-3 mt-0.5 text-[7.5px] xs:text-[8px] sm:text-[9px] print:text-[8.5px] text-slate-500 font-medium flex-wrap">
+                    <span className="flex items-center gap-0.5 sm:gap-1"><Mail className="h-2 w-2 sm:h-2.5 sm:w-2.5 text-blue-700" />{school.email}</span>
+                    <span className="flex items-center gap-0.5 sm:gap-1"><Phone className="h-2 w-2 sm:h-2.5 sm:w-2.5 text-blue-700" />{school.phone}</span>
                   </div>
                   {school.motto && (
-                    <div className="mt-1 inline-block">
-                      <span className="text-[9.5px] print:text-[8.5px] italic text-amber-800 bg-amber-50 border border-amber-200/80 px-2.5 py-0.5 rounded-full font-semibold">
+                    <div className="mt-0.5 sm:mt-1 inline-block">
+                      <span className="text-[8px] sm:text-[9.5px] print:text-[8.5px] italic text-amber-800 bg-amber-50 border border-amber-200/80 px-2 sm:px-2.5 py-0.5 rounded-full font-semibold">
                         &ldquo;{school.motto}&rdquo;
                       </span>
                     </div>
                   )}
                 </div>
-                <div className="shrink-0 w-16 h-20 sm:w-20 sm:h-24 print:w-16 print:h-20 border-2 border-blue-900 rounded bg-slate-50 overflow-hidden shadow-sm flex items-center justify-center">
+
+                <div className="shrink-0 w-12 h-16 xs:w-14 xs:h-18 sm:w-20 sm:h-24 print:w-16 print:h-20 border-2 border-blue-900 rounded bg-slate-50 overflow-hidden shadow-2xs flex items-center justify-center">
                   {student?.photo_url ? (
                     <img src={student.photo_url} alt={fullName} className="w-full h-full object-cover object-top" />
                   ) : (
-                    <User className="h-9 w-9 text-slate-300" />
+                    <User className="h-6 w-6 sm:h-9 sm:w-9 text-slate-300" />
                   )}
                 </div>
               </div>
 
               {/* 2. REPORT CARD TITLE & STUDENT PROFILE STRIP */}
-              <div className="bg-slate-50 border border-blue-200 rounded-md overflow-hidden shadow-xs">
+              <div className="bg-slate-50 border border-blue-200 rounded-md overflow-hidden shadow-2xs">
                 <div className="bg-blue-900 text-white text-center py-1 px-2">
-                  <h2 className="text-xs sm:text-[13px] print:text-[11.5px] font-black uppercase tracking-wider">
+                  <h2 className="text-[10px] xs:text-xs sm:text-[13px] print:text-[11.5px] font-black uppercase tracking-wider">
                     CONTINUOUS ASSESSMENT REPORT SHEET
                   </h2>
                 </div>
-                <div className="p-2 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-2 text-[10px] print:text-[9.5px]">
-                  <div>
-                    <span className="text-blue-900 font-bold block text-[8px] uppercase tracking-wide">Pupil Name</span>
+                <div className="p-1.5 sm:p-2 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-1.5 sm:gap-2 text-[9px] sm:text-[10px] print:text-[9.5px]">
+                  <div className="min-w-0">
+                    <span className="text-blue-900 font-bold block text-[7.5px] sm:text-[8px] uppercase tracking-wide">Pupil Name</span>
                     <span className="font-extrabold text-slate-900 truncate block">{fullName}</span>
                   </div>
-                  <div>
-                    <span className="text-blue-900 font-bold block text-[8px] uppercase tracking-wide">Admission No</span>
-                    <span className="font-extrabold text-slate-900 block">{reportCard.student_admission_number || student?.admission_number || '—'}</span>
+                  <div className="min-w-0">
+                    <span className="text-blue-900 font-bold block text-[7.5px] sm:text-[8px] uppercase tracking-wide">Admission No</span>
+                    <span className="font-extrabold text-slate-900 block truncate">{reportCard.student_admission_number || student?.admission_number || '—'}</span>
                   </div>
-                  <div>
-                    <span className="text-blue-900 font-bold block text-[8px] uppercase tracking-wide">Class</span>
-                    <span className="font-extrabold text-slate-900 block">{reportCard.class || student?.class || '—'}</span>
+                  <div className="min-w-0">
+                    <span className="text-blue-900 font-bold block text-[7.5px] sm:text-[8px] uppercase tracking-wide">Class</span>
+                    <span className="font-extrabold text-slate-900 block truncate">{reportCard.class || student?.class || '—'}</span>
                   </div>
-                  <div>
-                    <span className="text-blue-900 font-bold block text-[8px] uppercase tracking-wide">Term</span>
-                    <span className="font-extrabold text-slate-900 block">{termLabel} Term</span>
+                  <div className="min-w-0">
+                    <span className="text-blue-900 font-bold block text-[7.5px] sm:text-[8px] uppercase tracking-wide">Term</span>
+                    <span className="font-extrabold text-slate-900 block truncate">{termLabel} Term</span>
                   </div>
-                  <div>
-                    <span className="text-blue-900 font-bold block text-[8px] uppercase tracking-wide">Session</span>
-                    <span className="font-extrabold text-slate-900 block">{academicYear}</span>
+                  <div className="min-w-0">
+                    <span className="text-blue-900 font-bold block text-[7.5px] sm:text-[8px] uppercase tracking-wide">Session</span>
+                    <span className="font-extrabold text-slate-900 block truncate">{academicYear}</span>
                   </div>
-                  <div>
-                    <span className="text-blue-900 font-bold block text-[8px] uppercase tracking-wide">Class Educator</span>
+                  <div className="min-w-0">
+                    <span className="text-blue-900 font-bold block text-[7.5px] sm:text-[8px] uppercase tracking-wide">Class Educator</span>
                     <span className="font-extrabold text-slate-900 truncate block">{classTeacher}</span>
                   </div>
                 </div>
               </div>
 
               {/* 3. PERFORMANCE SUMMARY BANNER */}
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center">
-                <div className="bg-blue-50/90 border border-blue-200 rounded p-1.5 shadow-2xs">
-                  <span className="text-[8.5px] font-bold uppercase text-blue-800 tracking-wider block">Total Marks</span>
-                  <div className="flex items-baseline justify-center gap-1 mt-0.5">
-                    <span className="text-base print:text-sm font-black text-blue-950">{totalMarksObtained}</span>
-                    <span className="text-[9px] text-blue-600 font-bold">/ {totalMarksObtainable}</span>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 sm:gap-2 text-center">
+                <div className="bg-blue-50/90 border border-blue-200 rounded p-1 sm:p-1.5 shadow-2xs">
+                  <span className="text-[7.5px] sm:text-[8.5px] font-bold uppercase text-blue-800 tracking-wider block">Total Marks</span>
+                  <div className="flex items-baseline justify-center gap-0.5 sm:gap-1 mt-0.5">
+                    <span className="text-sm sm:text-base print:text-sm font-black text-blue-950">{totalMarksObtained}</span>
+                    <span className="text-[8px] sm:text-[9px] text-blue-600 font-bold">/ {totalMarksObtainable}</span>
                   </div>
                 </div>
-                <div className="bg-indigo-50/90 border border-indigo-200 rounded p-1.5 shadow-2xs">
-                  <span className="text-[8.5px] font-bold uppercase text-indigo-800 tracking-wider block">Term Average</span>
+                <div className="bg-indigo-50/90 border border-indigo-200 rounded p-1 sm:p-1.5 shadow-2xs">
+                  <span className="text-[7.5px] sm:text-[8.5px] font-bold uppercase text-indigo-800 tracking-wider block">Term Average</span>
                   <div className="flex items-baseline justify-center gap-1 mt-0.5">
-                    <span className="text-base print:text-sm font-black text-indigo-950">{fmtAvg}%</span>
+                    <span className="text-sm sm:text-base print:text-sm font-black text-indigo-950">{fmtAvg}%</span>
                   </div>
                 </div>
-                <div className="bg-emerald-50/90 border border-emerald-200 rounded p-1.5 shadow-2xs">
-                  <span className="text-[8.5px] font-bold uppercase text-emerald-800 tracking-wider block">Overall Standing</span>
+                <div className="bg-emerald-50/90 border border-emerald-200 rounded p-1 sm:p-1.5 shadow-2xs">
+                  <span className="text-[7.5px] sm:text-[8.5px] font-bold uppercase text-emerald-800 tracking-wider block">Overall Standing</span>
                   <div className="flex items-center justify-center gap-1 mt-0.5">
-                    <span className="text-xs print:text-[11px] font-black text-emerald-900 uppercase">
+                    <span className="text-[11px] sm:text-xs print:text-[11px] font-black text-emerald-900 uppercase truncate">
                       {overallRemark}
                     </span>
                   </div>
                 </div>
-                <div className="bg-amber-50/90 border border-amber-200 rounded p-1.5 shadow-2xs">
-                  <span className="text-[8.5px] font-bold uppercase text-amber-800 tracking-wider block">Next Term Resumes</span>
+                <div className="bg-amber-50/90 border border-amber-200 rounded p-1 sm:p-1.5 shadow-2xs">
+                  <span className="text-[7.5px] sm:text-[8.5px] font-bold uppercase text-amber-800 tracking-wider block">Next Term Resumes</span>
                   <div className="flex items-center justify-center gap-1 mt-0.5">
-                    <CalendarDays className="h-3 w-3 text-amber-700" />
-                    <span className="text-xs print:text-[11px] font-black text-amber-950">{nextTermFormatted}</span>
+                    <CalendarDays className="h-2.5 w-2.5 sm:h-3 sm:w-3 text-amber-700" />
+                    <span className="text-[11px] sm:text-xs print:text-[11px] font-black text-amber-950 truncate">{nextTermFormatted}</span>
                   </div>
                 </div>
               </div>
 
               {/* 4. MAIN BODY: ACADEMIC SCORES & BEHAVIORAL DOMAINS */}
-              <div className="grid grid-cols-1 lg:grid-cols-12 gap-2.5 print:grid-cols-12 items-stretch">
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-2 sm:gap-2.5 print:grid-cols-12 items-stretch">
                 
                 {/* ─── LEFT: ACADEMIC SUBJECT PERFORMANCE (7 COLS) ─── */}
-                <div className="lg:col-span-7 print:col-span-7 border-2 border-blue-900 rounded-md overflow-hidden bg-white flex flex-col justify-between shadow-2xs">
-                  <table className="w-full text-[10px] print:text-[9.5px]">
-                    <thead>
-                      <tr className="bg-blue-900 text-white font-extrabold uppercase text-[8.5px] tracking-wider text-center">
-                        <th className="px-2 py-1.5 text-left w-auto">Academic Subject</th>
-                        <th className="px-1 py-1.5 w-10">CA (40)</th>
-                        <th className="px-1 py-1.5 w-12">Exam (60)</th>
-                        <th className="px-1 py-1.5 w-12">Total</th>
-                        <th className="px-2 py-1.5 text-center w-24">Remark</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-blue-50">
-                      {subjects.map((s, i) => (
-                        <tr key={i} className={cn(
-                          'transition-colors',
-                          i % 2 === 0 ? 'bg-white' : 'bg-slate-50/80'
-                        )}>
-                          <td className="px-2 py-1 font-bold text-slate-800 border-r border-blue-50 leading-tight">
-                            {s.subject_display || s.subject}
-                          </td>
-                          <td className="px-1 py-1 text-center font-semibold text-slate-600 tabular-nums border-r border-blue-50">
-                            {s.ca}
-                          </td>
-                          <td className="px-1 py-1 text-center font-semibold text-slate-600 tabular-nums border-r border-blue-50">
-                            {s.exam}
-                          </td>
-                          <td className="px-1 py-1 text-center font-black tabular-nums border-r border-blue-50">
-                            <span className={cn(
-                              'inline-block px-1 rounded font-black',
-                              s.total >= 70 ? 'text-emerald-700 bg-emerald-50' :
-                              s.total >= 50 ? 'text-blue-800 bg-blue-50' : 'text-rose-700 bg-rose-50'
-                            )}>
-                              {s.total}
-                            </span>
-                          </td>
-                          <td className="px-2 py-1 text-center">
-                            <span className={cn(
-                              'inline-block px-2 py-[1px] rounded-full text-[8px] font-bold tracking-wide uppercase',
-                              getRemarkPillColor(s.remark)
-                            )}>
-                              {s.remark}
-                            </span>
-                          </td>
+                <div className="lg:col-span-7 print:col-span-7 border-2 border-blue-900 rounded-md overflow-hidden bg-white flex flex-col justify-between shadow-2xs min-w-0">
+                  <div className="w-full overflow-x-auto print:overflow-visible">
+                    <table className="w-full min-w-[280px] text-[9px] sm:text-[10px] print:text-[9.5px]">
+                      <thead>
+                        <tr className="bg-blue-900 text-white font-extrabold uppercase text-[7.5px] sm:text-[8.5px] tracking-wider text-center">
+                          <th className="px-1.5 sm:px-2 py-1 sm:py-1.5 text-left w-auto">Academic Subject</th>
+                          <th className="px-1 py-1 sm:py-1.5 w-9 sm:w-10">CA (40)</th>
+                          <th className="px-1 py-1 sm:py-1.5 w-10 sm:w-12">Exam (60)</th>
+                          <th className="px-1 py-1 sm:py-1.5 w-10 sm:w-12">Total</th>
+                          <th className="px-1.5 sm:px-2 py-1 sm:py-1.5 text-center w-20 sm:w-24">Remark</th>
                         </tr>
-                      ))}
-                    </tbody>
-                    <tfoot>
-                      <tr className="bg-blue-100/80 font-black border-t-2 border-blue-900 text-blue-950 text-[10px] print:text-[9px]">
-                        <td className="px-2 py-1.5 uppercase tracking-wide border-r border-blue-200">Summary Totals</td>
-                        <td colSpan={2} className="px-1 py-1.5 text-center text-slate-600 font-bold text-[8.5px] border-r border-blue-200">
-                          Avg: {fmtAvg}%
-                        </td>
-                        <td className="px-1 py-1.5 text-center font-black text-blue-900 text-[11px] border-r border-blue-200">{totalScore}</td>
-                        <td className="px-2 py-1.5 text-center text-[9px] uppercase font-black text-blue-900">{overallRemark}</td>
-                      </tr>
-                    </tfoot>
-                  </table>
+                      </thead>
+                      <tbody className="divide-y divide-blue-50">
+                        {subjects.map((s, i) => (
+                          <tr key={i} className={cn(
+                            'transition-colors',
+                            i % 2 === 0 ? 'bg-white' : 'bg-slate-50/80'
+                          )}>
+                            <td className="px-1.5 sm:px-2 py-0.5 sm:py-1 font-bold text-slate-800 border-r border-blue-50 leading-tight">
+                              {s.subject_display || s.subject}
+                            </td>
+                            <td className="px-1 py-0.5 sm:py-1 text-center font-semibold text-slate-600 tabular-nums border-r border-blue-50">
+                              {s.ca}
+                            </td>
+                            <td className="px-1 py-0.5 sm:py-1 text-center font-semibold text-slate-600 tabular-nums border-r border-blue-50">
+                              {s.exam}
+                            </td>
+                            <td className="px-1 py-0.5 sm:py-1 text-center font-black tabular-nums border-r border-blue-50">
+                              <span className={cn(
+                                'inline-block px-1 rounded font-black',
+                                s.total >= 70 ? 'text-emerald-700 bg-emerald-50' :
+                                s.total >= 50 ? 'text-blue-800 bg-blue-50' : 'text-rose-700 bg-rose-50'
+                              )}>
+                                {s.total}
+                              </span>
+                            </td>
+                            <td className="px-1.5 sm:px-2 py-0.5 sm:py-1 text-center">
+                              <span className={cn(
+                                'inline-block px-1.5 sm:px-2 py-[1px] rounded-full text-[7px] sm:text-[8px] font-bold tracking-wide uppercase',
+                                getRemarkPillColor(s.remark)
+                              )}>
+                                {s.remark}
+                              </span>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                      <tfoot>
+                        <tr className="bg-blue-100/80 font-black border-t-2 border-blue-900 text-blue-950 text-[9px] sm:text-[10px] print:text-[9px]">
+                          <td className="px-1.5 sm:px-2 py-1 sm:py-1.5 uppercase tracking-wide border-r border-blue-200">Summary Totals</td>
+                          <td colSpan={2} className="px-1 py-1 sm:py-1.5 text-center text-slate-600 font-bold text-[8px] sm:text-[8.5px] border-r border-blue-200">
+                            Avg: {fmtAvg}%
+                          </td>
+                          <td className="px-1 py-1 sm:py-1.5 text-center font-black text-blue-900 text-[10px] sm:text-[11px] border-r border-blue-200">{totalScore}</td>
+                          <td className="px-1.5 sm:px-2 py-1 sm:py-1.5 text-center text-[8px] sm:text-[9px] uppercase font-black text-blue-900">{overallRemark}</td>
+                        </tr>
+                      </tfoot>
+                    </table>
+                  </div>
                   
                   {/* Strongest / Focus Area Ribbon */}
                   {(bestSubject || worstSubject) && (
-                    <div className="bg-slate-50 border-t border-blue-100 p-1.5 grid grid-cols-2 text-[8.5px]">
+                    <div className="bg-slate-50 border-t border-blue-100 p-1 sm:p-1.5 grid grid-cols-1 sm:grid-cols-2 gap-1 text-[7.5px] sm:text-[8.5px]">
                       {bestSubject && (
-                        <div className="flex items-center gap-1 text-emerald-800">
-                          <TrendingUp className="h-3 w-3 text-emerald-600 shrink-0" />
+                        <div className="flex items-center gap-1 text-emerald-800 min-w-0">
+                          <TrendingUp className="h-2.5 w-2.5 sm:h-3 sm:w-3 text-emerald-600 shrink-0" />
                           <span className="font-semibold truncate">
                             <strong>Strongest:</strong> {bestSubject.subject_display || bestSubject.subject} ({bestSubject.total}%)
                           </span>
                         </div>
                       )}
                       {worstSubject && (
-                        <div className="flex items-center gap-1 text-rose-800 justify-end">
-                          <TrendingDown className="h-3 w-3 text-rose-600 shrink-0" />
+                        <div className="flex items-center gap-1 text-rose-800 sm:justify-end min-w-0">
+                          <TrendingDown className="h-2.5 w-2.5 sm:h-3 sm:w-3 text-rose-600 shrink-0" />
                           <span className="font-semibold truncate">
                             <strong>Focus Area:</strong> {worstSubject.subject_display || worstSubject.subject} ({worstSubject.total}%)
                           </span>
@@ -1312,34 +1319,34 @@ export default function ReportCardViewPage() {
                 </div>
 
                 {/* ─── RIGHT: BEHAVIORAL DOMAINS & SKILLS RATINGS (5 COLS) ─── */}
-                <div className="lg:col-span-5 print:col-span-5 flex flex-col gap-2">
+                <div className="lg:col-span-5 print:col-span-5 flex flex-col gap-1.5 sm:gap-2 min-w-0">
                   
                   <div className="border-2 border-blue-900 rounded-md overflow-hidden bg-white shadow-2xs">
-                    <div className="bg-blue-900 text-white font-extrabold text-[8.5px] uppercase tracking-wider text-center py-1">
+                    <div className="bg-blue-900 text-white font-extrabold text-[8px] sm:text-[8.5px] uppercase tracking-wider text-center py-1">
                       Behavioral Assessment &amp; Psychomotor Development
                     </div>
-                    <div className="p-2 grid grid-cols-2 gap-x-3 gap-y-1 text-[9px] print:text-[8.5px]">
+                    <div className="p-1.5 sm:p-2 grid grid-cols-2 gap-x-2 sm:gap-x-3 gap-y-1 text-[8.5px] sm:text-[9px] print:text-[8.5px]">
                       <div>
-                        <div className="border-b border-blue-200 pb-0.5 mb-1 font-bold text-blue-900 uppercase text-[8px]">
+                        <div className="border-b border-blue-200 pb-0.5 mb-1 font-bold text-blue-900 uppercase text-[7.5px] sm:text-[8px]">
                           Affective Traits
                         </div>
-                        <div className="space-y-1">
+                        <div className="space-y-0.5 sm:space-y-1">
                           {ratings.affective.map((item) => (
-                            <div key={item.id} className="flex justify-between items-center">
-                              <span className="text-slate-700 font-medium truncate pr-1">{item.name}</span>
+                            <div key={item.id} className="flex justify-between items-center gap-1">
+                              <span className="text-slate-700 font-medium truncate">{item.name}</span>
                               <StarRating rating={item.rating} />
                             </div>
                           ))}
                         </div>
                       </div>
                       <div>
-                        <div className="border-b border-blue-200 pb-0.5 mb-1 font-bold text-blue-900 uppercase text-[8px]">
+                        <div className="border-b border-blue-200 pb-0.5 mb-1 font-bold text-blue-900 uppercase text-[7.5px] sm:text-[8px]">
                           Psychomotor Skills
                         </div>
-                        <div className="space-y-1">
+                        <div className="space-y-0.5 sm:space-y-1">
                           {ratings.psychomotor.map((item) => (
-                            <div key={item.id} className="flex justify-between items-center">
-                              <span className="text-slate-700 font-medium truncate pr-1">{item.name}</span>
+                            <div key={item.id} className="flex justify-between items-center gap-1">
+                              <span className="text-slate-700 font-medium truncate">{item.name}</span>
                               <StarRating rating={item.rating} />
                             </div>
                           ))}
@@ -1348,8 +1355,8 @@ export default function ReportCardViewPage() {
                     </div>
                   </div>
 
-                  <div className="border border-blue-200 rounded-md bg-white p-2 shadow-2xs">
-                    <div className="grid grid-cols-2 gap-2 text-[8px] print:text-[7.5px]">
+                  <div className="border border-blue-200 rounded-md bg-white p-1.5 sm:p-2 shadow-2xs">
+                    <div className="grid grid-cols-2 gap-2 text-[7.5px] sm:text-[8px] print:text-[7.5px]">
                       <div>
                         <span className="font-extrabold text-blue-950 uppercase block mb-1 border-b border-slate-100 pb-0.5">
                           Academic Grading
@@ -1377,18 +1384,17 @@ export default function ReportCardViewPage() {
                       </div>
                     </div>
                   </div>
-
                 </div>
               </div>
 
               {/* 5. OFFICIAL REMARKS & ENDORSEMENTS (DUAL COLUMNS) */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 print:grid-cols-2 pt-0.5">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 sm:gap-2.5 print:grid-cols-2 pt-0.5">
                 
                 {/* Class Teacher Endorsement */}
                 <div className="border border-purple-200 rounded-md bg-purple-50/20 p-2 flex flex-col justify-between min-h-[90px] shadow-2xs">
                   <div>
                     <div className="flex items-center justify-between pb-1 border-b border-purple-100">
-                      <span className="text-[9px] font-extrabold uppercase text-purple-900 flex items-center gap-1">
+                      <span className="text-[8.5px] sm:text-[9px] font-extrabold uppercase text-purple-900 flex items-center gap-1">
                         <FileText className="h-2.5 w-2.5 text-purple-600" />
                         Class Teacher&apos;s Appraisal
                       </span>
@@ -1396,14 +1402,18 @@ export default function ReportCardViewPage() {
                         {!editingTeacher ? (
                           <button
                             onClick={() => { setTempTeacherComment(teacherComment); setEditingTeacher(true); }}
-                            className="p-1 text-purple-700 hover:text-purple-900 hover:bg-purple-100 rounded text-[9px] flex items-center gap-0.5 font-semibold"
+                            className="p-1 text-purple-700 hover:text-purple-900 hover:bg-purple-100 rounded text-[9px] flex items-center gap-0.5 font-semibold touch-manipulation"
                           >
                             <Edit3 className="h-2.5 w-2.5" /> Edit
                           </button>
                         ) : (
                           <div className="flex items-center gap-1">
-                            <button onClick={handleSaveTeacherComment} className="px-1.5 py-0.5 bg-emerald-600 text-white rounded text-[8px] font-bold">Save</button>
-                            <button onClick={() => setEditingTeacher(false)} className="px-1.5 py-0.5 bg-slate-200 text-slate-700 rounded text-[8px]">Cancel</button>
+                            <button onClick={handleSaveTeacherComment} className="px-1.5 py-0.5 bg-emerald-600 text-white rounded text-[8px] font-bold flex items-center gap-0.5">
+                              <Check className="h-2.5 w-2.5" /> Save
+                            </button>
+                            <button onClick={() => setEditingTeacher(false)} className="px-1.5 py-0.5 bg-slate-200 text-slate-700 rounded text-[8px] flex items-center gap-0.5">
+                              <X className="h-2.5 w-2.5" /> Cancel
+                            </button>
                           </div>
                         )}
                       </div>
@@ -1412,18 +1422,18 @@ export default function ReportCardViewPage() {
                       <Textarea
                         value={tempTeacherComment}
                         onChange={(e) => setTempTeacherComment(e.target.value)}
-                        className="text-[9px] mt-1 h-12 border-purple-200 focus-visible:ring-1 focus-visible:ring-purple-400 bg-white"
+                        className="text-base sm:text-xs print:text-[9px] mt-1 h-14 border-purple-200 focus-visible:ring-1 focus-visible:ring-purple-400 bg-white"
                         placeholder="Write class teacher's comment..."
                       />
                     ) : (
-                      <p className="text-[9.5px] print:text-[9px] italic text-slate-800 leading-snug mt-1.5">
+                      <p className="text-[8.5px] xs:text-[9.5px] print:text-[9px] italic text-slate-800 leading-snug mt-1.5">
                         &ldquo;{teacherComment || 'Satisfactory academic effort and pleasant social conduct demonstrated throughout the term.'}&rdquo;
                       </p>
                     )}
                   </div>
-                  <div className="pt-2 mt-1 border-t border-purple-100 flex items-center justify-between text-[8px] text-purple-950 font-bold">
-                    <span>Teacher: {classTeacher}</span>
-                    <span className="text-slate-400">Signature: _______________</span>
+                  <div className="pt-2 mt-1 border-t border-purple-100 flex items-center justify-between text-[7.5px] sm:text-[8px] text-purple-950 font-bold">
+                    <span className="truncate pr-1">Teacher: {classTeacher}</span>
+                    <span className="text-slate-400 shrink-0">Signature: _______________</span>
                   </div>
                 </div>
 
@@ -1431,7 +1441,7 @@ export default function ReportCardViewPage() {
                 <div className="border border-blue-200 rounded-md bg-blue-50/20 p-2 flex flex-col justify-between min-h-[90px] shadow-2xs">
                   <div>
                     <div className="flex items-center justify-between pb-1 border-b border-blue-100">
-                      <span className="text-[9px] font-extrabold uppercase text-blue-900 flex items-center gap-1">
+                      <span className="text-[8.5px] sm:text-[9px] font-extrabold uppercase text-blue-900 flex items-center gap-1">
                         <ClipboardCheck className="h-2.5 w-2.5 text-blue-700" />
                         Head Teacher / Principal&apos;s Decision
                       </span>
@@ -1441,7 +1451,7 @@ export default function ReportCardViewPage() {
                             <button
                               onClick={handleRegenerateBothComments}
                               disabled={generatingComments}
-                              className="p-1 text-blue-700 hover:text-blue-900 hover:bg-blue-100 rounded text-[9px] flex items-center gap-0.5 font-semibold"
+                              className="p-1 text-blue-700 hover:text-blue-900 hover:bg-blue-100 rounded text-[9px] flex items-center gap-0.5 font-semibold touch-manipulation"
                               title="Re-evaluate both teacher and principal remarks based on performance band"
                             >
                               {generatingComments ? <Loader2 className="h-2.5 w-2.5 animate-spin" /> : <RotateCcw className="h-2.5 w-2.5" />}
@@ -1449,15 +1459,19 @@ export default function ReportCardViewPage() {
                             </button>
                             <button
                               onClick={() => { setTempPrincipalComment(principalComment); setEditingPrincipal(true); }}
-                              className="p-1 text-blue-700 hover:text-blue-900 hover:bg-blue-100 rounded text-[9px] flex items-center gap-0.5 font-semibold"
+                              className="p-1 text-blue-700 hover:text-blue-900 hover:bg-blue-100 rounded text-[9px] flex items-center gap-0.5 font-semibold touch-manipulation"
                             >
                               <Edit3 className="h-2.5 w-2.5" /> Edit
                             </button>
                           </>
                         ) : (
                           <div className="flex items-center gap-1">
-                            <button onClick={handleSavePrincipalComment} className="px-1.5 py-0.5 bg-emerald-600 text-white rounded text-[8px] font-bold">Save</button>
-                            <button onClick={() => setEditingPrincipal(false)} className="px-1.5 py-0.5 bg-slate-200 text-slate-700 rounded text-[8px]">Cancel</button>
+                            <button onClick={handleSavePrincipalComment} className="px-1.5 py-0.5 bg-emerald-600 text-white rounded text-[8px] font-bold flex items-center gap-0.5">
+                              <Check className="h-2.5 w-2.5" /> Save
+                            </button>
+                            <button onClick={() => setEditingPrincipal(false)} className="px-1.5 py-0.5 bg-slate-200 text-slate-700 rounded text-[8px] flex items-center gap-0.5">
+                              <X className="h-2.5 w-2.5" /> Cancel
+                            </button>
                           </div>
                         )}
                       </div>
@@ -1466,30 +1480,28 @@ export default function ReportCardViewPage() {
                       <Textarea
                         value={tempPrincipalComment}
                         onChange={(e) => setTempPrincipalComment(e.target.value)}
-                        className="text-[9px] mt-1 h-12 border-blue-200 focus-visible:ring-1 focus-visible:ring-blue-400 bg-white"
+                        className="text-base sm:text-xs print:text-[9px] mt-1 h-14 border-blue-200 focus-visible:ring-1 focus-visible:ring-blue-400 bg-white"
                         placeholder="Write principal's comment..."
                       />
                     ) : (
-                      <p className="text-[9.5px] print:text-[9px] italic text-slate-800 leading-snug mt-1.5">
+                      <p className="text-[8.5px] xs:text-[9.5px] print:text-[9px] italic text-slate-800 leading-snug mt-1.5">
                         &ldquo;{principalComment || 'Promising academic standing. Continued diligence and consistent study habits will secure higher outcomes next term.'}&rdquo;
                       </p>
                     )}
                   </div>
-                  <div className="pt-2 mt-1 border-t border-blue-100 flex items-center justify-between text-[8px] text-blue-950 font-bold">
+                  <div className="pt-2 mt-1 border-t border-blue-100 flex items-center justify-between text-[7.5px] sm:text-[8px] text-blue-950 font-bold">
                     <span>Head of School: Verified</span>
-                    <span className="text-slate-400">Stamp &amp; Signature: _______________</span>
+                    <span className="text-slate-400 shrink-0">Stamp &amp; Signature: _______________</span>
                   </div>
                 </div>
-
               </div>
 
               {/* 6. AUTHENTICATION FOOTER STRIP */}
-              <div className="pt-1 border-t border-slate-200 text-[8px] print:text-[7.5px] text-slate-500 flex items-center justify-between">
+              <div className="pt-1 border-t border-slate-200 text-[7.5px] sm:text-[8px] print:text-[7.5px] text-slate-500 flex items-center justify-between">
                 <span>Official Document of {school.name}</span>
-                <span className="font-semibold text-blue-900">&bull; Result Valid with Official School Stamp &bull;</span>
+                <span className="font-semibold text-blue-900 hidden sm:inline">&bull; Result Valid with Official School Stamp &bull;</span>
                 <span>Generated: {new Date().toLocaleDateString('en-GB')}</span>
               </div>
-
             </div>
           </div>
         </div>
